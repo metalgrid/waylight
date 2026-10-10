@@ -20,7 +20,10 @@ pub static BRIDGE: OnceLock<Mutex<Option<Bridge>>> = OnceLock::new();
 
 /// The user config base directory, mirroring the XDG spec: XDG_CONFIG_HOME
 /// when set and non-empty, else $HOME/.config. Shared by both path helpers.
-fn user_config_base(xdg_config_home: Option<&OsStr>, home: Option<&OsStr>) -> Option<PathBuf> {
+pub(crate) fn user_config_base(
+    xdg_config_home: Option<&OsStr>,
+    home: Option<&OsStr>,
+) -> Option<PathBuf> {
     xdg_config_home
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
