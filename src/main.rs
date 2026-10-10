@@ -9,7 +9,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
-use waylight_greeter::{backend, controller, i18n};
+use waylight_greeter::{backend, controller, display, i18n};
 
 fn config() -> Result<Option<Config>, String> {
     let mut args = std::env::args_os().skip(1);
@@ -79,6 +79,9 @@ fn main() -> std::process::ExitCode {
         std::env::set_var("QML_XHR_ALLOW_FILE_READ", "1");
     }
     let preview = config.preview;
+    // Independent native connection; one bounded startup budget before Qt.
+    // Preview must never connect to output management, even under Wayland.
+    let display_worker = (!preview).then(display::start);
     let (commands, rx) = tokio::sync::mpsc::channel(16);
     let (tx, events) = std::sync::mpsc::channel();
     backend::BRIDGE
@@ -140,6 +143,7 @@ fn main() -> std::process::ExitCode {
     // exiting; a disconnected/failed worker never authorizes successful handoff.
     let _ = commands.blocking_send(Command::Shutdown);
     let launched = worker.join().unwrap_or(false);
+    drop(display_worker); // Bounded stop; never restores compositor settings.
     if launched && !failed.load(Ordering::Relaxed) {
         0.into()
     } else {

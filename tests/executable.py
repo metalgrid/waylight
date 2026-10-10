@@ -188,7 +188,12 @@ def main():
         bus.bind(str(root / "no-system-bus"))
         bus.listen()
         bus.settimeout(0.1)
-        preview = subprocess.Popen([str(copied), "--preview"], env=env, cwd="/", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        display = socket.socket(socket.AF_UNIX)
+        display.bind(str(root / "preview-display.sock"))
+        display.listen()
+        display.settimeout(0.1)
+        preview_env = env | {"WAYLAND_DISPLAY": str(root / "preview-display.sock"), "WAYLAND_SOCKET": "0"}
+        preview = subprocess.Popen([str(copied), "--preview"], env=preview_env, cwd="/", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         time.sleep(0.5)
         try:
             listener.accept()
@@ -200,6 +205,12 @@ def main():
             raise AssertionError("preview connected to the system bus")
         except socket.timeout:
             pass
+        try:
+            display.accept()
+            raise AssertionError("preview connected to output management")
+        except socket.timeout:
+            pass
+        display.close()
         bus.close()
         (root / "no-system-bus").unlink()
         preview.terminate()
@@ -209,7 +220,7 @@ def main():
         assert not list(root.rglob("session")), "preview wrote session state"
         # Fontconfig may maintain its ordinary font cache, not greeter state.
         listener.close()
-        print("PASS CLI/QML-load failures, embedded offscreen preview, no greetd/system-bus connection/session state/QML cache")
+        print("PASS CLI/QML-load failures, embedded offscreen preview, no greetd/system-bus/display connection/session state/QML cache")
 
         # Headless Cage cannot inherit host key events, modifiers, or focus loss.
         # Both the input helper and AT-SPI observer see only this private case.
@@ -285,6 +296,13 @@ def main():
                 "WAYLIGHT_TEST_RUNTIME": str(runtime), "WAYLIGHT_TEST_STATE": str(state),
                 "GREETD_SOCK": str(case / "greetd.sock"),
             }
+            # Exercise a real native test/apply/readback on this private output.
+            # A small fractional fallback leaves the existing UI geometry intact.
+            if mode == "ack":
+                display_config = case / "config/waylight"
+                display_config.mkdir(parents=True)
+                (display_config / "display.json").write_text('{"fallback":1.01}')
+                child_env["XDG_CONFIG_HOME"] = str(case / "config")
             with (evidence / f"cage-{mode}.txt").open("w") as log:
                 result = subprocess.run(["dbus-run-session", "--", "cage", "--", sys.executable, str(Path(__file__).resolve()), "--inside", str(case), str(copied), str(keyboard)], env=child_env, cwd="/", stdout=log, stderr=log, timeout=35)
             thread.join(timeout=2)
@@ -294,7 +312,10 @@ def main():
             assert result.returncode == 0, f"Cage failed in {mode}; see evidence"
             expected = 0 if mode in ("ack", "nonfatal-state") else 1
             assert (case / "app-exit").read_text() == str(expected), f"{mode}: expected greeter exit={expected}; see cage-{mode}.txt"
+            display_log = (evidence / f"cage-{mode}.txt").read_text()
+            assert "display: output management v" in display_log, "private Cage lacks output management"
             if mode == "ack":
+                assert "requested=1.0117 effective=1.0117" in display_log, "private Cage did not apply native fractional scaling"
                 assert (state / "session").read_text() == "weston.desktop"
             else:
                 assert not (state / "session").exists()
