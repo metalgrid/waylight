@@ -18,6 +18,10 @@ Direct dependencies from `cargo metadata --locked`:
 | greetd_ipc | 0.10.3 | GPL-3.0-only |
 | freedesktop-desktop-entry | 0.8.3 | MPL-2.0 |
 | serde_json | 1.0.151 | MIT OR Apache-2.0 |
+| serde | 1.0.228 | MIT OR Apache-2.0 |
+| wayland-client | 0.31.15 | MIT |
+| wayland-protocols-wlr | 0.3.12 | MIT |
+| wayland-server (test) | 0.31.14 | MIT |
 | tokio | 1.53.1 | MIT |
 | zbus | 5.19.0 | MIT |
 | rustix | 1.1.5 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
