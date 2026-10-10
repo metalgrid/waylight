@@ -1,7 +1,6 @@
 import QtQuick
 
-// Presentation tokens for Main.qml. Defaults reproduce the previous Main.qml
-// literals exactly, so the stock look is pixel-identical. Every load path is
+// Presentation tokens for Main.qml. Every load path is
 // fail-open: a missing or broken theme never prevents startup, unknown keys
 // are ignored, invalid values fall back to their default, and numbers are
 // clamped (ratios 0-0.9, sizes 1-2000 px, font.scale 0.5-2.0).
@@ -49,10 +48,10 @@ QtObject {
         panelTopRatio: 0.37,
         panelTopRatioShort: 0.33,
         panelShortHeight: 650,
-        panelMaxWidth: 580,
+        panelMaxWidth: 608,
         panelBottomMargin: 100,
-        tileWidth: 84,
-        tileHeight: 100,
+        tileWidth: 92,
+        tileHeight: 116,
         avatarSize: 56,
         tileRadius: 12,
         fieldWidth: 260,

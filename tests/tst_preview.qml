@@ -519,6 +519,60 @@ TestCase {
         verify(tiles.itemAt(1).activeFocus); compare(tiles.itemAt(1).modelData.username, "");
         compare(window.selectedUsername, "sample");
     }
+    function test_minimum_tile_viewport_data() {
+        return [{tag: "ltr", rtl: false, barWidth: 0}, {tag: "rtl", rtl: true, barWidth: 0},
+            {tag: "ltr-wide-bar", rtl: false, barWidth: 20}, {tag: "rtl-wide-bar", rtl: true, barWidth: 20}];
+    }
+    function test_minimum_tile_viewport(data) {
+        const ctx = setup(); const window = ctx.window; const backend = ctx.backend;
+        window.width = 640; window.height = 580;
+        window.rtl = data.rtl;
+        window.LayoutMirroring.enabled = data.rtl;
+        backend.accounts = JSON.stringify(demoAccounts().map(account => ({
+            username: account.username, picture: account.picture,
+            name: data.rtl ? "عبدالرحمن عبدالرحمن" : "Alex Example"
+        })));
+        const panel = findChild(window, "identityPanel");
+        const theme = findChild(window, "theme");
+        const tiles = findChild(window, "userTiles");
+        compare(theme.tileWidth, 92); compare(theme.tileHeight, 116);
+        compare(theme.avatarSize, 56); compare(theme.panelMaxWidth, 608);
+        // Force the bar even with a short status, so the fit check includes it.
+        panel.ScrollBar.vertical.policy = ScrollBar.AlwaysOn;
+        if (data.barWidth) panel.ScrollBar.vertical.width = data.barWidth;
+        verify(waitForPolish(window));
+        verify(panel.effectiveScrollBarWidth > 0);
+        compare(panel.availableWidth, panel.width - panel.effectiveScrollBarWidth);
+        compare(tiles.count, 6);
+        const bar = panel.ScrollBar.vertical;
+        const barStart = bar.mapToItem(window.contentItem, 0, 0).x;
+        const barEnd = barStart + bar.width;
+        for (let i = 0; i < tiles.count; i++) {
+            const tile = tiles.itemAt(i);
+            compare(tile.padding, 12); compare(tile.height, 116);
+            verify(tile.width <= 92 && tile.width >= 80);
+            const top = tile.mapToItem(panel, 0, 0);
+            const bottom = tile.mapToItem(panel, tile.width, tile.height);
+            verify(top.x >= panel.leftPadding - 0.01, "tile outside viewport left: " + top.x);
+            verify(bottom.x <= panel.width - panel.rightPadding + 0.01, "tile outside viewport right: " + bottom.x);
+            verify(top.y >= 0 && bottom.y <= panel.height);
+            const start = tile.mapToItem(window.contentItem, 0, 0).x;
+            verify(start + tile.width <= barStart + 0.01 || start >= barEnd - 0.01, "scrollbar overlaps tile");
+            const picture = findChild(tile, "picture");
+            compare(picture.width, 56); compare(picture.height, 56);
+            const pictureStart = picture.mapToItem(tile, 0, 0);
+            verify(pictureStart.x >= 12 && pictureStart.y >= 12);
+            const name = findChild(tile, "tileName");
+            if (i < 5) compare(name.lineCount, 2);
+            verify(name.mapToItem(tile, 0, name.height).y <= tile.height - 12,
+                "name height=" + name.height + " implicit=" + name.implicitHeight + " bottom=" + name.mapToItem(tile, 0, name.height).y);
+        }
+        const firstX = tiles.itemAt(0).mapToItem(panel, 0, 0).x;
+        const lastX = tiles.itemAt(5).mapToItem(panel, 0, 0).x;
+        compare(firstX > lastX, data.rtl);
+        waitForRendering(window.contentItem);
+        grabImage(window.contentItem).save("/tmp/waylight-login-ux-checks/viewport-" + data.tag + ".png");
+    }
     function test_application_images_data() {
         return [{tag: "normal", width: 1100, height: 720}, {tag: "minimum", width: 640, height: 580}];
     }
@@ -593,7 +647,7 @@ TestCase {
         tryCompare(window, "active", true);
         const theme = findChild(window, "theme");
         verify(theme);
-        compare(theme.tileWidth, 92);
+        compare(theme.tileWidth, 96);
         compare(String(theme.accent), "#7fd1b9");
         // Presets stay switchable at runtime and keep the view functional.
         verify(theme.resetTo("daylight"));

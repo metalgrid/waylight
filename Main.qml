@@ -331,13 +331,19 @@ ApplicationWindow {
     }
 
     ScrollView {
+        id: panel
+        objectName: "identityPanel"
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: root.height * (root.height < theme.panelShortHeight ? theme.panelTopRatioShort : theme.panelTopRatio); bottom: parent.bottom; bottomMargin: theme.panelBottomMargin }
         width: Math.min(theme.panelMaxWidth, root.width - 32)
+        // Reserve the visible scrollbar, not just the nominal panel width.
+        leftPadding: root.rtl ? effectiveScrollBarWidth : 0
+        rightPadding: root.rtl ? 0 : effectiveScrollBarWidth
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         contentWidth: availableWidth
         clip: true
         ColumnLayout {
-        width: parent.width
-        spacing: 10
+        width: panel.availableWidth
+        spacing: root.height < theme.panelShortHeight ? 6 : 10
 
         Row {
             Layout.alignment: Qt.AlignHCenter
@@ -371,9 +377,9 @@ ApplicationWindow {
                     required property int index
                     readonly property bool selected: root.selectedUsername === modelData.username
                     readonly property bool hasPicture: picture.status === Image.Ready
-                    width: theme.tileWidth
+                    width: Math.min(theme.tileWidth, Math.max(1, (panel.availableWidth - (userTiles.count - 1) * 8) / userTiles.count))
                     height: theme.tileHeight
-                    padding: 4
+                    padding: 12
                     enabled: root.interactive && (!modelData.username || session.count > 0)
                     activeFocusOnTab: true
                     Accessible.name: modelData.username ? modelData.name + " · " + modelData.username : qsTr("More… · Enter a username manually")
@@ -459,6 +465,9 @@ ApplicationWindow {
                             font.pixelSize: theme.scaled(12)
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
+                            // Bound fallback-font line metrics so two-line names fit the padded tile.
+                            lineHeight: theme.scaled(16)
+                            lineHeightMode: Text.FixedHeight
                             maximumLineCount: 2
                             elide: Text.ElideRight
                         }

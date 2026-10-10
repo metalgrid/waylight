@@ -66,10 +66,10 @@ TestCase {
         compare(theme.panelTopRatio, 0.37);
         compare(theme.panelTopRatioShort, 0.33);
         compare(theme.panelShortHeight, 650);
-        compare(theme.panelMaxWidth, 580);
+        compare(theme.panelMaxWidth, 608);
         compare(theme.panelBottomMargin, 100);
-        compare(theme.tileWidth, 84);
-        compare(theme.tileHeight, 100);
+        compare(theme.tileWidth, 92);
+        compare(theme.tileHeight, 116);
         compare(theme.avatarSize, 56);
         compare(theme.tileRadius, 12);
         compare(theme.fieldWidth, 260);
@@ -95,18 +95,18 @@ TestCase {
             colors: { accent: "#00ff00" },
             background: { mode: "solid", color: "#102030" },
             font: { family: "serif", scale: 1.25 },
-            layout: { tileWidth: 92, panelMaxWidth: 480, clockTopRatio: 0.2 }
+            layout: { tileWidth: 96, panelMaxWidth: 480, clockTopRatio: 0.2 }
         })));
         compare(String(theme.accent), "#00ff00");
         compare(theme.backgroundMode, "solid");
         compare(String(theme.backgroundColor), "#102030");
         compare(theme.fontFamily, "serif");
         compare(theme.fontScale, 1.25);
-        compare(theme.tileWidth, 92);
+        compare(theme.tileWidth, 96);
         compare(theme.panelMaxWidth, 480);
         compare(theme.clockTopRatio, 0.2);
         // Untouched tokens keep their defaults.
-        compare(theme.tileHeight, 100);
+        compare(theme.tileHeight, 116);
         compare(String(theme.windowColor), "#182b56");
     }
 
@@ -129,17 +129,17 @@ TestCase {
         const theme = fresh();
         ignoreWarning(/waylight theme/);
         verify(!theme.applyJson("{not json"));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         ignoreWarning(/waylight theme/);
         verify(!theme.applyJson("[1, 2]"));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         ignoreWarning(/waylight theme/);
         verify(!theme.applyJson("null"));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         // Wrong types fall back to that key's default; other keys still apply.
-        verify(theme.applyJson('{"layout":{"tileWidth":"92"},"font":{"scale":"big"},'
+        verify(theme.applyJson('{"layout":{"tileWidth":"96"},"font":{"scale":"big"},'
             + '"colors":{"accent":5},"background":{"mode":9}}'));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         compare(theme.fontScale, 1.0);
         compare(String(theme.accent), "#d9e2ff");
         compare(theme.backgroundMode, "builtin");
@@ -233,23 +233,23 @@ TestCase {
         const theme = fresh();
         verify(!theme.loadFile(""));
         verify(!theme.loadFile("/no/such/waylight-theme-test.json"));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         ignoreWarning(/waylight theme/);
         verify(theme.loadFile(Qt.resolvedUrl("fixtures/theme-malformed.json").toString()));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         compare(String(theme.accent), "#d9e2ff");
         verify(theme.loadFile(Qt.resolvedUrl("fixtures/theme-valid.json").toString()));
-        compare(theme.tileWidth, 92);
+        compare(theme.tileWidth, 96);
         compare(String(theme.accent), "#7fd1b9");
         // The first readable candidate wins even if a later one is better.
         const valid = Qt.resolvedUrl("fixtures/theme-valid.json").toString();
         const malformed = Qt.resolvedUrl("fixtures/theme-malformed.json").toString();
         // Missing candidates warn nothing; the readable file applies.
         verify(theme.loadFirstExisting(JSON.stringify(["/no/such/waylight-theme-test.json", valid])));
-        compare(theme.tileWidth, 92);
+        compare(theme.tileWidth, 96);
         ignoreWarning(/waylight theme/);
         verify(theme.loadFirstExisting(JSON.stringify([malformed, valid])));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         verify(!theme.loadFirstExisting("not json"));
         verify(!theme.loadFirstExisting(JSON.stringify(["/no/such/waylight-theme-test.json"])));
         verify(!theme.loadFirstExisting("[]"));
@@ -283,13 +283,13 @@ TestCase {
         // to defaults with the usual warning.
         ignoreWarning(/waylight theme/);
         verify(theme.loadFile(Qt.resolvedUrl("fixtures/theme-empty.json").toString()));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         compare(String(theme.accent), "#d9e2ff");
         const empty = Qt.resolvedUrl("fixtures/theme-empty.json").toString();
         const valid = Qt.resolvedUrl("fixtures/theme-valid.json").toString();
         ignoreWarning(/waylight theme/);
         verify(theme.loadFirstExisting(JSON.stringify([empty, valid])));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         compare(String(theme.accent), "#d9e2ff");
     }
 
@@ -299,12 +299,12 @@ TestCase {
         // valid: the cap bounds the synchronous read.
         ignoreWarning(/waylight theme/);
         verify(!theme.loadFile(Qt.resolvedUrl("fixtures/theme-oversized.json").toString()));
-        compare(theme.tileWidth, 84);
+        compare(theme.tileWidth, 92);
         // It also does not win the search order; a later valid file applies.
         const oversized = Qt.resolvedUrl("fixtures/theme-oversized.json").toString();
         const valid = Qt.resolvedUrl("fixtures/theme-valid.json").toString();
         verify(theme.loadFirstExisting(JSON.stringify([oversized, valid])));
-        compare(theme.tileWidth, 92);
+        compare(theme.tileWidth, 96);
     }
 
     function test_preset_then_explicit_keys_order() {

@@ -93,10 +93,10 @@ Positions are fractions of the window size (`clockTopRatio`, `panelTopRatio`,
 | `panelTopRatio` | `0.37` | Sign-in panel top edge, as a fraction of window height. |
 | `panelTopRatioShort` | `0.33` | Same, on short windows. |
 | `panelShortHeight` | `650` | Window height below which `panelTopRatioShort` applies. |
-| `panelMaxWidth` | `580` | Sign-in panel column width; also capped at window width − 32. |
+| `panelMaxWidth` | `608` | Sign-in panel width; capped at window width − 32. The content viewport also reserves the visible scrollbar. |
 | `panelBottomMargin` | `100` | Gap between the panel bottom and the window bottom. |
-| `tileWidth` | `84` | User tile width. |
-| `tileHeight` | `100` | User tile height. |
+| `tileWidth` | `92` | Maximum user tile width; reduced if needed to fit all six tiles in the available viewport. |
+| `tileHeight` | `116` | User tile height. |
 | `avatarSize` | `56` | Avatar circle diameter. |
 | `tileRadius` | `12` | User tile corner radius. |
 | `fieldWidth` | `260` | Username field width. |
@@ -110,6 +110,12 @@ Positions are fractions of the window size (`clockTopRatio`, `panelTopRatio`,
 | `barMarginLeft` | `24` | Margin of the top-left corner label. |
 | `barMarginRight` | `16` | Margin of the session picker from the top-right corner. |
 | `bottomBarMargin` | `28` | Margin of the power-button row from the bottom edge. |
+
+Tiles use 12 px of padding and two-line names (16 px line spacing before font scaling).
+The stock six-tile row fits at 640×580, including the vertical scrollbar, in LTR and RTL.
+On short windows, panel rows use 6 px gaps rather than 10 px to keep the usual prompt and
+Cancel control visible; longer content still scrolls. Extreme custom sizes or font scales
+can exceed the stock layout's fit guarantees.
 
 The password field width stays fixed at 224 px; the `→` buttons size to `fieldHeight` and
 reuse `fieldRadius`, so the answer row stays aligned with the fields.
