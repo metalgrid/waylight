@@ -11,6 +11,7 @@ ApplicationWindow {
     minimumWidth: 640
     minimumHeight: 580
     visible: true
+    flags: Qt.Window | (backend.preview ? 0 : Qt.FramelessWindowHint)
     title: backend.preview ? qsTr("Greeter — preview") : qsTr("Sign in")
     color: theme.windowColor
     font.family: theme.fontFamily

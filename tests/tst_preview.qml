@@ -85,6 +85,14 @@ TestCase {
         verify(waitForPolish(window));
         return {window: window, backend: backend};
     }
+    function test_window_flags_data() {
+        return [{tag: "preview", preview: true}, {tag: "real", preview: false}];
+    }
+    function test_window_flags(data) {
+        const ctx = setup({preview: data.preview});
+        verify((ctx.window.flags & Qt.Window) !== 0);
+        compare((ctx.window.flags & Qt.FramelessWindowHint) !== 0, !data.preview);
+    }
     function test_restoration_is_presentation_only_data() {
         return [{tag: "already-idle", state: "idle"}, {tag: "loading", state: "loading"}];
     }
