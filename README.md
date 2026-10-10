@@ -110,6 +110,17 @@ dialogs close on committed start, power execution, disconnection or shutdown. Ca
 can become stale; logind remains the final authority and call failures are displayed.
 **Do not test real power controls as part of isolated verification.**
 
+## Automatic display scaling
+
+Real mode automatically scales each monitor through native Wayland output management
+under Cage. Qt owns rendering scale; the greeter remains one spanning window. Preview
+never connects to output management. Optional `display.json` follows the user/system
+configuration search order; defaults are 110 PPI, scale 1–3 in 0.01 increments, with
+conservative placement and a 1500 ms startup budget. Failures leave login available.
+See [DISPLAY.md](DISPLAY.md) for policy, exact monitor overrides, lifecycle safeguards,
+private-test evidence and physical-monitor limitations; [examples/display.json](examples/display.json)
+contains the defaults. The configuration GUI does not edit this file.
+
 ## Theming
 
 Colors, the background, the font and the element sizes of the sign-in view come from one theme
@@ -168,7 +179,7 @@ rules; the configuration utility below edits exactly those tokens.
 
 The package ships three binaries:
 
-- `waylight-greeter` — the greeter itself (unchanged behavior and flags).
+- `waylight-greeter` — the greeter itself (including real-mode automatic display scaling).
 - `waylight-configd` — a privileged, headless system D-Bus service that owns the system
   configuration. Bus name `dev.waylight.Config`, object `/dev/waylight/Config`, interface
   `dev.waylight.Config1`, methods `GetAll()`, `SetTheme(json)`, `SetLanguage(code)`.

@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "reference_ppi": 110,
+  "min_scale": 1,
+  "max_scale": 3,
+  "increment": 0.01,
+  "fallback": 1,
+  "min_mm": 50,
+  "max_mm": 3000,
+  "min_ppi": 50,
+  "max_ppi": 500,
+  "overrides": []
+}
