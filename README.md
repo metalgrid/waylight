@@ -26,19 +26,25 @@ Qt shared libraries/plugins still need to be installed. `Main.qml` is an injecta
 
 `--preview` ignores `GREETD_SOCK`, never connects to greetd or the system bus, never performs
 power actions, never discovers real sessions or users, and never reads/writes the greeter's session
-state. It rejects `--state-dir`. Its three sessions, five demo users with original bundled
+or username state. It rejects `--state-dir`. Its three sessions, five demo users with original bundled
 PNG portraits (**Alex**, **Sam**, **Lee**, **Robin**, **Jules**), Password prompt, and
 authentication/power results are simulated. Demo pictures are embedded bytes, not host files. Use **sample text only**. QML disk caching is disabled; Qt/fontconfig may still
 maintain ordinary font caches, which are not greeter state.
 
 Without `--preview`, an absolute `GREETD_SOCK` is mandatory. Missing configuration fails
 closed before Qt starts; there is no automatic preview, socket discovery, or reconnect.
-Unknown/duplicate arguments fail. `--help` prints usage.
+Unknown/duplicate arguments fail. `--help` prints usage. Real-mode windows request
+`Qt.Window | Qt.FramelessWindowHint`; preview keeps normal window decorations. There is still
+one greeter window, not a separate login panel per monitor.
 
 ## Controls
 
 1. Choose one of up to **five user tiles**, or **More…** to enter any username manually.
-   Manual entry is the default and has initial focus, even when no users are discovered.
+   Manual entry is the default unless a protected last-login username is available. A restored
+   username is selected for presentation only, with focus on **Sign in**: it never starts
+   authentication until you submit. It can be restored even when account discovery omits it.
+   Restoration happens once before interaction; edits, choices and keyboard focus take priority
+   over late state or account discovery. More… always provides manual entry.
    Choose the desktop first: clicking a pictured tile (or Space/Enter on it) immediately
    starts authentication, exactly once. More… switches to manual entry without submitting;
    type a username, then press Enter or the arrow. Tab reaches each tile; Left/Right and
@@ -142,7 +148,7 @@ plain JSON with four sections plus an optional preset:
   "colors":   { "accent": "#d9e2ff" },
   "background": { "mode": "builtin", "image": "", "color": "#182b56", "top": "#182b56", "bottom": "#182b56" },
   "font":     { "family": "sans-serif", "scale": 1.0 },
-  "layout":   { "panelMaxWidth": 580 }
+  "layout":   { "panelMaxWidth": 608 }
 }
 ```
 
@@ -335,14 +341,24 @@ and one complete quoted command string is sent. Only validated `XDG_SESSION_TYPE
 D-Bus, runtime-directory and other environment variables are never copied to the session request.
 The daemon/PAM retain responsibility for the actual user's environment.
 
-`--state-dir /absolute/private/directory` enables the optional preference. The directory must
+`--state-dir /absolute/private/directory` enables optional session and username preferences. The directory must
 already exist, be owned by the greeter UID, and have mode `0700`. Ancestors must be root/greeter
 owned and not writable by others (a root-owned sticky ancestor is allowed); symlink components
-are rejected. The `session` file must be a singly-linked regular file owned by that UID, mode
-`0600`. Directory-FD-relative opens, no-follow checks, exclusive temporary creation and atomic
-rename protect the store. Only a validated desktop-entry ID is stored **after acknowledged
-launch**. Bad/missing state falls back to the first session; save failure is nonfatal.
-Use a local filesystem: the advisory preference is atomically replaced, not crash-durable
+are rejected. The separate `session` and `username` files must each be singly-linked regular
+files owned by that UID, mode `0600`. Directory-FD-relative opens, no-follow checks, exclusive
+temporary creation and atomic rename protect both. The existing `session` format is unchanged:
+a validated desktop-entry ID. The `username` file holds only the attempted username (nonempty
+UTF-8, at most 256 bytes, no control characters). Reads are bounded and reject oversized files
+rather than accepting a truncated prefix.
+
+Both values are saved independently **only after a successful StartSession acknowledgement**.
+Failed authentication, rejected starts and lost replies never save a username. One preference's
+save failure does not block the other or acknowledged handoff. Bad/missing session state falls
+back to the first session; bad/missing username state retains manual entry. Restoring a username
+is presentation only, not an AccountsService authorization decision or an authentication request.
+Remove `username` from the private state directory to forget it; omit `--state-dir` to disable
+both preferences. Preview never accesses either file.
+Use a local filesystem: each advisory preference is atomically replaced, not crash-durable
 (no fsync delaying handoff). No directory is auto-created, and no state is stored by default.
 
 ## Verification
@@ -373,7 +389,10 @@ revocation, closing/channel loss, and a StartSession race followed by rejection.
 sockets hold both create/cancel replies to verify switch/power ordering, complete cancellation
 Error acceptance, and no deferred release after EOF/timeout. Power dispatch is captured as a
 command; those tests cannot call host logind. Other tests cover
-session validation/quoting/trust (including intermediate symlinks and cycles) and state safety.
+session validation/quoting/trust (including intermediate symlinks and cycles), separate bounded
+username/session storage, and state safety. Backend cache-delivery tests verify that restoration
+emits no command, including when AccountsService omits the identity; deliberate selection still
+sends one Begin.
 Account tests inject records/futures into the production filtering/count/deadline helpers; they
 cover malformed, locked, system, duplicate and unavailable records, failure and stalled discovery,
 without using the host bus. Picture tests use original local assets and private fixtures (no sudo)
@@ -386,11 +405,15 @@ empty/long answers, cancellation, disabled committed states, one-click/Space/Ent
 manual fallback, pending switches, confirmation decline/accept/revalidation, modal focus and
 late-discovery focus during prompts, and deterministic 150 ms presentation-timer boundaries
 (rapid-switch layout retention, delayed latest-intent status, and immediate failure/terminal states).
+They also cover presentation-only startup restoration, interaction/late-discovery guards,
+real-versus-preview window flags, and six padded tiles at 640×580 in LTR/RTL with two-line names
+and both ordinary and wider scrollbars. Defaults are 92×116 tiles, 56 px avatars, 12 px padding,
+and a 608 px maximum panel width.
 Theme tests cover the token defaults against the locked literals, JSON overrides, color formats,
 unknown keys/presets, wrong types, clamping, fail-open file loading and first-existing-path
 selection, preset switching with WCAG contrast checks for `daylight`, and background modes.
-A dedicated harness also compared grabs of the previous `Main.qml` (from git HEAD) and the
-theme-token version at 1100×720 and 640×580; both were byte-identical.
+The original theme-token extraction preserved the previous appearance; the larger padded tiles
+are an intentional subsequent presentation change.
 Coordinate inputs wait for layout polish. Tests also save
 only their own offscreen application content at 1100×720 and minimum 640×580 to
 `/tmp/waylight-login-ux-checks/` (manual, focused tile, selected/manual Password, modal,
@@ -398,8 +421,12 @@ waiting-for-switch and switched views). Fast/slow transition captures at both si
 `/tmp/waylight-transition-checks/`.
 
 Executable tests copy the binary away from the source, test CLI/preview isolation, and run
-four fake-server headless Cage cases: acknowledged handoff with restored session selection,
-nonfatal state failure, lost start reply, and shutdown during a PAM prompt. The server only
+eleven fake-server headless Cage cases: acknowledged handoff with restored session selection,
+nonfatal state failure, independent unsafe session/username files, failed authentication,
+rejected start, lost start reply, shutdown during a PAM prompt, restored-identity success/lost
+reply, and oversized cached-username fallback. Restored-identity cases explicitly check that
+no authentication data is sent before deliberate submission and that a lost ACK leaves the
+existing cache unchanged. The server only
 inspects commands; it **never launches a desktop or authenticates anyone**. Its system-bus
 address is an isolated nonexistent socket. Cage's direct child in these tests is a Python wrapper
 that waits for the greeter and then exits: this demonstrates **cascaded Cage shutdown**, not the
