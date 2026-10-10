@@ -538,6 +538,94 @@ fn startup_budget_and_disabled_setup_are_bounded() {
     assert!(stopped.elapsed() < SHUTDOWN);
 }
 #[test]
+fn environment_child() {
+    let Some(root) = std::env::var_os("WAYLIGHT_PRIVATE_DISPLAY_TEST") else {
+        return;
+    };
+    let root = PathBuf::from(root);
+    assert_eq!(
+        std::env::var_os("XDG_RUNTIME_DIR"),
+        Some(root.clone().into_os_string())
+    );
+    assert_eq!(
+        std::env::var_os("WAYLAND_DISPLAY"),
+        Some(root.join("socket").into_os_string())
+    );
+    assert_eq!(std::env::var("WAYLIGHT_SKIP_SYSTEM_CONFIG").unwrap(), "1");
+    let worker = start();
+    drop(worker);
+    // WAYLAND_SOCKET points at a different private stream on stdin. It must
+    // remain open and unread: native management owns a fresh named connection.
+    use std::io::Read;
+    let mut marker = [0; 1];
+    std::io::stdin().read_exact(&mut marker).unwrap();
+    assert_eq!(marker, [42]);
+    assert_eq!(std::env::var("WAYLAND_SOCKET").unwrap(), "0");
+}
+#[test]
+fn environment_connection_ignores_inherited_wayland_socket() {
+    use std::{
+        io::Write,
+        os::fd::OwnedFd,
+        process::{Command, Stdio},
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("socket");
+    let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let (inherited, mut other) = UnixStream::pair().unwrap();
+    other.write_all(&[42]).unwrap();
+    let mut display = Display::<Fake>::new().unwrap();
+    let mut dh = display.handle();
+    dh.create_global::<Fake, manager::ZwlrOutputManagerV1, _>(4, ());
+    let mut fake = Fake::default();
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "display::worker::tests::environment_child",
+            "--nocapture",
+        ])
+        .env_clear()
+        .env("WAYLIGHT_PRIVATE_DISPLAY_TEST", dir.path())
+        .env("XDG_RUNTIME_DIR", dir.path())
+        .env("WAYLAND_DISPLAY", &path)
+        .env("HOME", dir.path())
+        .env("WAYLIGHT_SKIP_SYSTEM_CONFIG", "1")
+        .env("WAYLAND_SOCKET", "0")
+        .stdin(Stdio::from(OwnedFd::from(inherited)))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let end = Instant::now() + Duration::from_secs(5);
+    let mut accepted = false;
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success());
+            break;
+        }
+        if Instant::now() >= end {
+            child.kill().unwrap();
+            let _ = child.wait();
+            panic!("private child deadline");
+        }
+        match listener.accept() {
+            Ok((stream, _)) => {
+                assert!(!accepted);
+                accepted = true;
+                dh.insert_client(stream, Arc::new(())).unwrap();
+            }
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+            Err(e) => panic!("{e}"),
+        }
+        display.dispatch_clients(&mut fake).unwrap();
+        display.flush_clients().unwrap();
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(accepted);
+    assert_eq!(fake.records.len(), 2);
+}
+#[test]
 fn socket_path_does_not_need_or_consume_an_inherited_fd() {
     assert_eq!(
         socket_path(Some(OsStr::new("private")), Some(OsStr::new("/run/test"))),
