@@ -142,8 +142,8 @@ fn main() -> std::process::ExitCode {
     // Event loop has stopped. Request cleanup and join before destroying Qt or
     // exiting; a disconnected/failed worker never authorizes successful handoff.
     let _ = commands.blocking_send(Command::Shutdown);
+    drop(display_worker); // Bounded stop before waiting for auth; never restores outputs.
     let launched = worker.join().unwrap_or(false);
-    drop(display_worker); // Bounded stop; never restores compositor settings.
     if launched && !failed.load(Ordering::Relaxed) {
         0.into()
     } else {
