@@ -532,24 +532,27 @@ ApplicationWindow {
 
                             Label { text: qsTr("Panel maximum width") }
                             SpinBox {
+                                objectName: "panelMaxWidthControl"
                                 from: 1; to: 2000; editable: true
-                                value: typeof root.tokens.panelMaxWidth === "number" ? root.tokens.panelMaxWidth : 580
+                                value: typeof root.tokens.panelMaxWidth === "number" ? root.tokens.panelMaxWidth : 608
                                 onValueModified: root.setToken("panelMaxWidth", value)
                                 Accessible.name: qsTr("Panel maximum width in pixels")
                             }
 
                             Label { text: qsTr("User tile width") }
                             SpinBox {
+                                objectName: "tileWidthControl"
                                 from: 1; to: 2000; editable: true
-                                value: typeof root.tokens.tileWidth === "number" ? root.tokens.tileWidth : 84
+                                value: typeof root.tokens.tileWidth === "number" ? root.tokens.tileWidth : 92
                                 onValueModified: root.setToken("tileWidth", value)
                                 Accessible.name: qsTr("User tile width in pixels")
                             }
 
                             Label { text: qsTr("User tile height") }
                             SpinBox {
+                                objectName: "tileHeightControl"
                                 from: 1; to: 2000; editable: true
-                                value: typeof root.tokens.tileHeight === "number" ? root.tokens.tileHeight : 100
+                                value: typeof root.tokens.tileHeight === "number" ? root.tokens.tileHeight : 116
                                 onValueModified: root.setToken("tileHeight", value)
                                 Accessible.name: qsTr("User tile height in pixels")
                             }

@@ -107,6 +107,18 @@ TestCase {
         verify(window.rawText.includes("panelMaxWidth"));
     }
 
+    function test_layout_fallbacks_match_greeter_defaults() {
+        const ctx = setup(); const window = ctx.window;
+        window.tokens = {};
+        compare(findChild(window, "panelMaxWidthControl").value, 608);
+        compare(findChild(window, "tileWidthControl").value, 92);
+        compare(findChild(window, "tileHeightControl").value, 116);
+        window.applyPreset("dusk");
+        compare(window.tokens.panelMaxWidth, 608);
+        compare(window.tokens.tileWidth, 92);
+        compare(window.tokens.tileHeight, 116);
+        compare(window.tokens.avatarSize, 56);
+    }
     function test_serialization_emits_only_known_sections() {
         const ctx = setup(); const window = ctx.window;
         const data = JSON.parse(window.serializeTheme());
