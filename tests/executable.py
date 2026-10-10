@@ -161,6 +161,13 @@ def main():
         flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "wayland-client", "xkbcommon"], text=True).split()
         subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", str(project / "tests/keyboard.c"), "-o", str(keyboard), *flags], check=True)
         env = os.environ.copy()
+        # Real mode now manages outputs. Strip every inherited display handle
+        # before any child, even offscreen runs; Cage supplies its private one.
+        for name in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "XDG_RUNTIME_DIR",
+                     "DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS"):
+            env.pop(name, None)
+        env["XDG_RUNTIME_DIR"] = str(root / "offscreen-runtime")
+        Path(env["XDG_RUNTIME_DIR"]).mkdir(mode=0o700)
         # WAYLIGHT_SKIP_SYSTEM_CONFIG=1 drops the /etc/waylight candidates from
         # both theme and language search lists, so no run couples to the host's
         # system configuration (the translated-Cage harness would otherwise
