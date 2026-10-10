@@ -1,6 +1,9 @@
 #!/bin/sh
 # Run from the project root. All execution is isolated; no real login or power.
 set -eu
+# No build/test child may inherit a host display or accessibility connection.
+# executable.py creates its own private runtime, buses and headless Cage socket.
+unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS AT_SPI_BUS_ADDRESS
 cargo fmt --check
 cargo build --locked
 cargo test --locked
