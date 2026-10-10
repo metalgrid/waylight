@@ -114,8 +114,13 @@ fn size(h: &Head, scale: i32) -> Option<(i32, i32)> {
     if h.transform % 2 == 1 {
         std::mem::swap(&mut w, &mut height);
     }
-    let logical =
-        |n| i32::try_from((i64::from(n) * 256 + i64::from(scale) - 1) / i64::from(scale)).ok();
+    // Match wlroots' wlr_output_effective_resolution: truncate the transformed
+    // pixel size divided by scale. Ceil would misclassify adjacent fractional
+    // outputs as already overlapping and bypass the new-overlap guard.
+    let logical = |n| {
+        let value = i32::try_from(i64::from(n) * 256 / i64::from(scale)).ok()?;
+        (value > 0).then_some(value)
+    };
     Some((logical(w)?, logical(height)?))
 }
 
@@ -291,6 +296,20 @@ mod tests {
         b.position = (-3840, 3740);
         let p = propose(&c, &[a, b]).unwrap();
         assert_eq!(p[1].position, (-3840, 1820));
+    }
+    #[test]
+    fn fractional_rows_use_wlroots_logical_dimensions() {
+        let c = Config::parse(br#"{"overrides":[{"connector":"DP-1","scale":1.0}]}"#).unwrap();
+        let mut a = head();
+        a.scale = wire(1.48);
+        let mut b = a.clone();
+        b.id = 2;
+        b.position = (2593, 0);
+        assert_eq!(size(&a, a.scale), Some((2593, 1458)));
+        let p = propose(&c, &[a.clone(), b.clone()]).unwrap();
+        assert_eq!(p[1].position, (3840, 0));
+        b.position.1 = 10;
+        assert!(propose(&c, &[a, b]).is_err());
     }
     #[test]
     fn mirrors_gaps_ambiguous_overlap_and_overflow() {
