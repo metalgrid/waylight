@@ -46,6 +46,9 @@ ApplicationWindow {
         // Fail-open: a missing or broken theme never prevents startup.
         theme.loadFirstExisting(typeof backend.themePaths === "string" ? backend.themePaths : "[]");
         presentCurrent();
+        viewReady = true;
+        restoreIdentity();
+        Qt.callLater(focusCurrent);
     }
     Theme {
         id: theme
@@ -75,6 +78,29 @@ ApplicationWindow {
     property date now: new Date()
     readonly property string selectedSession: session.currentText
     property string selectedUsername: ""
+    property bool viewReady: false
+    property bool restorationPending: true
+    property bool identityInteracted: false
+    property bool applyingSession: false
+    function restoreIdentity() {
+        if (!viewReady || !restorationPending || backend.state === "loading") return;
+        restorationPending = false;
+        // First idle only, independent of account discovery. This is not a user intent.
+        if (backend.preview || backend.closing || busy || identityInteracted
+                || username.text.length > 0 || selectedUsername) return;
+        selectedUsername = backend.rememberedUsername;
+    }
+    onActiveFocusItemChanged: {
+        if (viewReady && restorationPending && activeFocusItem && activeFocusItem.activeFocusOnTab
+                && (activeFocusItem !== username
+                    || username.focusReason === Qt.TabFocusReason
+                    || username.focusReason === Qt.BacktabFocusReason
+                    || username.focusReason === Qt.MouseFocusReason))
+            identityInteracted = true;
+    }
+    TapHandler {
+        onPressedChanged: if (pressed) root.identityInteracted = true;
+    }
     readonly property var users: JSON.parse(backend.accounts).slice(0, 5)
     // key stays untranslated (tests and the Cage harness match it); only the
     // displayed name is translated.
@@ -94,11 +120,13 @@ ApplicationWindow {
     }
     function chooseUser(name) {
         if (!interactive || confirmPower.visible) return;
+        identityInteracted = true;
         if (name) backend.choose_user(name, session.currentIndex);
         else backend.choose_manual();
     }
 
     function submit() {
+        identityInteracted = true;
         if (backend.closing || confirmPower.visible) return;
         if (!busy) {
             if (loginUsername.length > 0 && session.count > 0)
@@ -122,10 +150,12 @@ ApplicationWindow {
     Connections {
         target: root.backend
         function onStateChanged() {
+            const preserveFocus = root.restorationPending && root.identityInteracted;
+            root.restoreIdentity();
             password.clear();
             root.updatePresentation();
             if (!root.interactive) confirmPower.close();
-            root.focusCurrent();
+            if (!preserveFocus) root.focusCurrent();
         }
         // Backend view updates set text before state. Snapshot only after that batch,
         // so a cleared/next prompt cannot overwrite the previous layout mid-transition.
@@ -136,12 +166,17 @@ ApplicationWindow {
             if (root.backend.closing) { password.clear(); confirmPower.close(); }
         }
         function onIdentityChosen(name) {
+            root.identityInteracted = true;
             root.selectedUsername = name;
             username.clear();
             password.clear();
             Qt.callLater(root.focusCurrent);
         }
-        function onSelectedChanged() { session.currentIndex = root.backend.selected; }
+        function onSelectedChanged() {
+            root.applyingSession = true;
+            session.currentIndex = root.backend.selected;
+            root.applyingSession = false;
+        }
     }
 
     Timer {
@@ -202,6 +237,11 @@ ApplicationWindow {
         width: 256
         height: 40
         model: root.backend.sessions
+        onActivated: root.identityInteracted = true
+        onCurrentIndexChanged: {
+            if (root.viewReady && !root.applyingSession && !root.busy)
+                root.identityInteracted = true;
+        }
         enabled: !root.busy && !root.backend.closing
         Accessible.name: qsTr("Desktop session")
         ToolTip.visible: hovered || activeFocus
@@ -465,8 +505,11 @@ ApplicationWindow {
                     selectByMouse: true
                     background: Rectangle { radius: theme.fieldRadius; color: theme.fillRest; border.color: username.activeFocus ? theme.accent : "transparent" }
                     onAccepted: root.submit()
-                    onTextEdited: { if (root.backend.reset_identity()) password.clear(); }
-                    Component.onCompleted: forceActiveFocus()
+                    onTextChanged: if (root.viewReady && text.length > 0) root.identityInteracted = true;
+                    onTextEdited: {
+                        root.identityInteracted = true;
+                        if (root.backend.reset_identity()) password.clear();
+                    }
                 }
                 Label {
                     visible: !root.selectedUsername && root.layoutBusy

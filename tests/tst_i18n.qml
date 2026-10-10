@@ -23,6 +23,7 @@ TestCase {
             property int capabilities: 7
             property bool preview: true
             property string accounts: "[]"
+            property string rememberedUsername: ""
             property bool closing: false
             property string themePaths: "[]"
             // Real Backend exposes the resolved UI language for locale-aware

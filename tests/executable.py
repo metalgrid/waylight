@@ -79,11 +79,19 @@ def inside(root, executable, keyboard):
                 time.sleep(0.02)
             raise AssertionError(f"UI not ready: name={name!r}, prompt={prompt!r}, window_active={active}, focused={observed!r}")
 
-        ready("Username", Atspi.Role.TEXT, text="")
-        # Synthetic username only. All prompt responses are deliberately empty.
-        for code in [31, 30, 50, 25, 38, 18]:  # sample (evdev US)
-            key(code)
-        ready("Username", Atspi.Role.TEXT, text="sample")
+        if os.environ.get("WAYLIGHT_TEST_RESTORE") == "1":
+            ready("Sign in", Atspi.Role.PUSH_BUTTON)
+            (root / "restored-visible").touch()
+            end = time.monotonic() + 5
+            while not (root / "restoration-checked").exists():
+                assert time.monotonic() < end, "startup authentication was not suppressed"
+                time.sleep(0.02)
+        else:
+            ready("Username", Atspi.Role.TEXT, text="")
+            # Synthetic username only. All prompt responses are deliberately empty.
+            for code in [31, 30, 50, 25, 38, 18]:  # sample (evdev US)
+                key(code)
+            ready("Username", Atspi.Role.TEXT, text="sample")
         key(28)  # One submit, never retry authentication or StartSession.
         previous = ""
         end = time.monotonic() + 15
@@ -226,7 +234,8 @@ def main():
         # Headless Cage cannot inherit host key events, modifiers, or focus loss.
         # Both the input helper and AT-SPI observer see only this private case.
         for mode in ["ack", "nonfatal-state", "unsafe-session", "unsafe-username",
-                     "auth-failed", "start-rejected", "lost-start-reply", "shutdown-prompt"]:
+                     "auth-failed", "start-rejected", "lost-start-reply", "shutdown-prompt",
+                     "restored-ack", "restored-lost", "invalid-cache"]:
             case = root / mode
             case.mkdir()
             runtime = case / "runtime"
@@ -240,6 +249,12 @@ def main():
             if mode == "ack":
                 (state / "session").write_text("weston.desktop")
                 (state / "session").chmod(0o600)
+            restored = mode.startswith("restored-")
+            cached = restored or mode == "invalid-cache"
+            if cached:
+                (state / "username").write_text("sample" if restored else "a" * 257)
+                (state / "username").chmod(0o600)
+            username_before = (state / "username").stat() if cached else None
             server = socket.socket(socket.AF_UNIX)
             server.bind(str(case / "greetd.sock"))
             server.listen()
@@ -252,6 +267,19 @@ def main():
                     connection, _ = server.accept()
                     with connection:
                         connection.settimeout(10)
+                        if restored:
+                            end = time.monotonic() + 5
+                            while not (case / "restored-visible").exists():
+                                assert time.monotonic() < end, "cached identity not presented"
+                                time.sleep(0.02)
+                            connection.settimeout(0.2)
+                            try:
+                                unexpected = connection.recv(1, socket.MSG_PEEK)
+                                raise AssertionError(f"restoration sent authentication data: {unexpected!r}")
+                            except socket.timeout:
+                                pass
+                            connection.settimeout(10)
+                            (case / "restoration-checked").touch()
                         stage = "create_session"
                         request = frame(connection)
                         assert request == {"type": "create_session", "username": "sample"}, f"{mode}: expected synthetic create_session(sample), got {request!r}"
@@ -283,14 +311,18 @@ def main():
                         if mode == "ack":
                             assert request["cmd"] == ["'/usr/bin/weston'"], f"{mode}: stored Weston session not selected: {request!r}"
                             assert request["env"] == ["XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=weston"], f"{mode}: incorrect Weston environment: {request!r}"
-                        assert not (state / "username").exists(), "username saved before StartSession ACK"
+                        if cached:
+                            assert (state / "username").stat().st_ino == username_before.st_ino, "cache replaced before ACK"
+                            assert (state / "username").stat().st_mtime_ns == username_before.st_mtime_ns
+                        else:
+                            assert not (state / "username").exists(), "username saved before StartSession ACK"
                         if mode == "start-rejected":
                             send(connection, {"type": "error", "error_type": "error", "description": "Synthetic rejection"})
                             assert frame(connection) == {"type": "cancel_session"}
                             send(connection, {"type": "success"})
                             (case / "step").write_text("shutdown")
                             return
-                        if mode == "lost-start-reply":
+                        if mode in ("lost-start-reply", "restored-lost"):
                             (case / "step").write_text("shutdown")
                             return
                         send(connection, {"type": "success"})
@@ -313,6 +345,7 @@ def main():
                 "XDG_RUNTIME_DIR": str(runtime),
                 "WAYLIGHT_TEST_RUNTIME": str(runtime), "WAYLIGHT_TEST_STATE": str(state),
                 "GREETD_SOCK": str(case / "greetd.sock"),
+                "WAYLIGHT_TEST_RESTORE": "1" if restored else "0",
             }
             # Exercise a real native test/apply/readback on this private output.
             # A small fractional fallback leaves the existing UI geometry intact.
@@ -328,18 +361,22 @@ def main():
             assert not thread.is_alive(), f"{mode}: fake server did not finish; request types={seen!r}"
             assert not errors, "\n".join(errors)
             assert result.returncode == 0, f"Cage failed in {mode}; see evidence"
-            expected = 0 if mode in ("ack", "nonfatal-state", "unsafe-session", "unsafe-username") else 1
+            expected = 0 if mode in ("ack", "nonfatal-state", "unsafe-session", "unsafe-username", "restored-ack", "invalid-cache") else 1
             assert (case / "app-exit").read_text() == str(expected), f"{mode}: expected greeter exit={expected}; see cage-{mode}.txt"
             display_log = (evidence / f"cage-{mode}.txt").read_text()
             assert "display: output management v" in display_log, "private Cage lacks output management"
             if mode == "ack":
                 assert "requested=1.0117 effective=1.0117" in display_log, "private Cage did not apply native fractional scaling"
                 assert (state / "session").read_text() == "weston.desktop"
-            elif mode == "unsafe-username":
+            elif mode in ("unsafe-username", "restored-ack", "invalid-cache"):
                 assert (state / "session").is_file(), "username failure blocked session save"
             else:
                 assert not (state / "session").exists()
-            if mode in ("ack", "unsafe-session"):
+            if mode == "restored-lost":
+                assert (state / "username").stat().st_ino == username_before.st_ino, "lost ACK replaced the cache"
+                assert (state / "username").stat().st_mtime_ns == username_before.st_mtime_ns
+                assert (state / "username").read_text() == "sample"
+            elif mode in ("ack", "unsafe-session", "restored-ack", "invalid-cache"):
                 assert (state / "username").read_text() == "sample", "acknowledged username not saved independently"
                 assert (state / "username").stat().st_mode & 0o777 == 0o600
             else:

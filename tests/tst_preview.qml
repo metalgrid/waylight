@@ -19,6 +19,7 @@ TestCase {
             property int capabilities: 7
             property bool preview: true
             property string accounts: "[]"
+            property string rememberedUsername: ""
             property bool closing: false
             // Real Backend exposes this as a JSON array string of theme paths.
             property string themePaths: "[]"
@@ -75,14 +76,76 @@ TestCase {
         }
     }
     Component { id: view; Main {} }
-    function setup() {
-        const backend = createTemporaryObject(fake, test);
+    function setup(properties) {
+        const backend = createTemporaryObject(fake, test, properties || {});
         const window = createTemporaryObject(view, null, {backend: backend});
         verify(window);
         window.requestActivate();
         tryCompare(window, "active", true);
         verify(waitForPolish(window));
         return {window: window, backend: backend};
+    }
+    function test_restoration_is_presentation_only_data() {
+        return [{tag: "already-idle", state: "idle"}, {tag: "loading", state: "loading"}];
+    }
+    function test_restoration_is_presentation_only(data) {
+        const ctx = setup({preview: false, state: data.state, rememberedUsername: "omitted-account"});
+        const window = ctx.window; const backend = ctx.backend;
+        backend.state = "idle";
+        compare(window.selectedUsername, "omitted-account");
+        compare(window.loginUsername, "omitted-account");
+        compare(backend.begins, 0); compare(backend.cancels, 0);
+        tryCompare(findChild(window, "login"), "activeFocus", true);
+        // Discovery can omit or later include the cached account; neither starts PAM.
+        backend.accounts = JSON.stringify([{username: "other", name: "Other"}]);
+        compare(window.selectedUsername, "omitted-account"); compare(backend.begins, 0);
+        backend.accounts = JSON.stringify([{username: "omitted-account", name: "Cached"}]);
+        const tile = findChild(window, "userTiles").itemAt(0);
+        verify(tile.selected); verify(findChild(window, "login").activeFocus);
+        backend.rememberedUsername = "late-replacement";
+        compare(window.selectedUsername, "omitted-account");
+        verify(waitForPolish(window)); mouseClick(tile);
+        compare(backend.begins, 1); compare(backend.user, "omitted-account");
+        backend.state = "idle";
+        compare(window.selectedUsername, "omitted-account"); compare(backend.begins, 1);
+    }
+    function test_restoration_guards_data() {
+        return ["edit", "cleared-edit", "focus", "click", "session", "selection", "late-cache", "preview", "missing"]
+            .map(kind => ({tag: kind, kind: kind}));
+    }
+    function test_restoration_guards(data) {
+        const delayed = ["edit", "cleared-edit", "focus", "click"].includes(data.kind);
+        const ctx = setup({preview: data.kind === "preview", state: delayed ? "loading" : "idle",
+            rememberedUsername: data.kind === "preview" ? "ignored" : ""});
+        const window = ctx.window; const backend = ctx.backend;
+        const username = findChild(window, "username");
+        const session = findChild(window, "session");
+        const more = findChild(window, "userTiles").itemAt(0);
+        if (data.kind === "edit" || data.kind === "cleared-edit") {
+            username.text = "manual";
+            if (data.kind === "cleared-edit") username.clear();
+        } else if (data.kind === "focus") {
+            // A focusable control before readiness must not lose keyboard focus.
+            more.enabled = true;
+            more.forceActiveFocus(Qt.TabFocusReason);
+            verify(more.activeFocus);
+        } else if (data.kind === "click") {
+            mouseClick(window.contentItem, 5, 100);
+        } else if (data.kind === "session") {
+            session.currentIndex = 2; session.forceActiveFocus();
+        } else if (data.kind === "selection") {
+            backend.identityChosen("chosen");
+        }
+        backend.rememberedUsername = "late-cached";
+        backend.state = "idle";
+        compare(window.selectedUsername, data.kind === "selection" ? "chosen" : "");
+        compare(username.text, data.kind === "edit" ? "manual" : "");
+        compare(backend.begins, 0); compare(backend.cancels, 0);
+        if (data.kind === "focus") verify(more.activeFocus);
+        if (data.kind === "session") { compare(session.currentIndex, 2); verify(session.activeFocus); }
+        backend.accounts = JSON.stringify([{username: "late-cached", name: "Late"}]);
+        compare(window.selectedUsername, data.kind === "selection" ? "chosen" : "");
+        compare(backend.begins, 0);
     }
     function test_username_session_and_empty_secret() {
         const ctx = setup(); const window = ctx.window; const backend = ctx.backend;

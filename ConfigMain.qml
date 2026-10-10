@@ -231,6 +231,7 @@ ApplicationWindow {
         property int capabilities: 0
         property bool preview: true
         property string accounts: "[]"
+        property string rememberedUsername: ""
         property bool closing: false
         property string themePaths: "[]"
         // Same surface as the real Backend: the resolved UI language drives
