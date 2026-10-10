@@ -85,7 +85,7 @@ pub fn decide(c: &Config, h: &Head) -> Decision {
                 .clamp(c.min_scale, c.max_scale),
             "density",
         )
-    } else if h.scale != 256 && (wire(c.min_scale)..=wire(c.max_scale)).contains(&h.scale) {
+    } else if h.scale > 0 && h.scale != 256 {
         (scale(h.scale), "preserved")
     } else {
         (c.fallback, "fallback")
@@ -239,6 +239,8 @@ mod tests {
         h.mm = (0, 0);
         assert_eq!(decide(&c, &h).source, "fallback");
         h.scale = wire(1.75);
+        assert_eq!(decide(&c, &h).scale, h.scale);
+        h.scale = wire(4.0);
         assert_eq!(decide(&c, &h).scale, h.scale);
         h.scale = 0;
         assert_eq!(decide(&c, &h).scale, 256);
