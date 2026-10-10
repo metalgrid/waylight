@@ -218,13 +218,15 @@ def main():
         assert preview.returncode == 1 and not stderr, stderr.decode()
         assert not list(root.rglob("qmlcache")), "preview wrote a QML disk cache"
         assert not list(root.rglob("session")), "preview wrote session state"
+        assert not list(root.rglob("username")), "preview wrote username state"
         # Fontconfig may maintain its ordinary font cache, not greeter state.
         listener.close()
         print("PASS CLI/QML-load failures, embedded offscreen preview, no greetd/system-bus/display connection/session state/QML cache")
 
         # Headless Cage cannot inherit host key events, modifiers, or focus loss.
         # Both the input helper and AT-SPI observer see only this private case.
-        for mode in ["ack", "nonfatal-state", "lost-start-reply", "shutdown-prompt"]:
+        for mode in ["ack", "nonfatal-state", "unsafe-session", "unsafe-username",
+                     "auth-failed", "start-rejected", "lost-start-reply", "shutdown-prompt"]:
             case = root / mode
             case.mkdir()
             runtime = case / "runtime"
@@ -232,6 +234,9 @@ def main():
             state = case / "state"
             if mode != "nonfatal-state":
                 state.mkdir(mode=0o700)
+            if mode in ("unsafe-session", "unsafe-username"):
+                target = state / mode.removeprefix("unsafe-")
+                target.symlink_to(case / "must-not-write")
             if mode == "ack":
                 (state / "session").write_text("weston.desktop")
                 (state / "session").chmod(0o600)
@@ -251,6 +256,12 @@ def main():
                         request = frame(connection)
                         assert request == {"type": "create_session", "username": "sample"}, f"{mode}: expected synthetic create_session(sample), got {request!r}"
                         seen.append(request["type"])
+                        if mode == "auth-failed":
+                            send(connection, {"type": "error", "error_type": "auth_error", "description": "Synthetic failure"})
+                            assert frame(connection) == {"type": "cancel_session"}
+                            send(connection, {"type": "success"})
+                            (case / "step").write_text("shutdown")
+                            return
                         for kind in ["secret", "visible", "info", "error"]:
                             stage = f"{kind} response"
                             send(connection, {"type": "auth_message", "auth_message_type": kind, "auth_message": f"Synthetic {kind} <b>plain text</b>"})
@@ -272,6 +283,13 @@ def main():
                         if mode == "ack":
                             assert request["cmd"] == ["'/usr/bin/weston'"], f"{mode}: stored Weston session not selected: {request!r}"
                             assert request["env"] == ["XDG_SESSION_TYPE=wayland", "XDG_SESSION_DESKTOP=weston"], f"{mode}: incorrect Weston environment: {request!r}"
+                        assert not (state / "username").exists(), "username saved before StartSession ACK"
+                        if mode == "start-rejected":
+                            send(connection, {"type": "error", "error_type": "error", "description": "Synthetic rejection"})
+                            assert frame(connection) == {"type": "cancel_session"}
+                            send(connection, {"type": "success"})
+                            (case / "step").write_text("shutdown")
+                            return
                         if mode == "lost-start-reply":
                             (case / "step").write_text("shutdown")
                             return
@@ -310,15 +328,23 @@ def main():
             assert not thread.is_alive(), f"{mode}: fake server did not finish; request types={seen!r}"
             assert not errors, "\n".join(errors)
             assert result.returncode == 0, f"Cage failed in {mode}; see evidence"
-            expected = 0 if mode in ("ack", "nonfatal-state") else 1
+            expected = 0 if mode in ("ack", "nonfatal-state", "unsafe-session", "unsafe-username") else 1
             assert (case / "app-exit").read_text() == str(expected), f"{mode}: expected greeter exit={expected}; see cage-{mode}.txt"
             display_log = (evidence / f"cage-{mode}.txt").read_text()
             assert "display: output management v" in display_log, "private Cage lacks output management"
             if mode == "ack":
                 assert "requested=1.0117 effective=1.0117" in display_log, "private Cage did not apply native fractional scaling"
                 assert (state / "session").read_text() == "weston.desktop"
+            elif mode == "unsafe-username":
+                assert (state / "session").is_file(), "username failure blocked session save"
             else:
                 assert not (state / "session").exists()
+            if mode in ("ack", "unsafe-session"):
+                assert (state / "username").read_text() == "sample", "acknowledged username not saved independently"
+                assert (state / "username").stat().st_mode & 0o777 == 0o600
+            else:
+                assert not (state / "username").exists(), "username saved without acknowledged launch"
+            assert not (case / "must-not-write").exists()
             print(f"PASS headless Cage {mode}: greeter={expected}, Cage=0, requests={seen}")
 
 

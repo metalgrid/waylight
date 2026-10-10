@@ -112,6 +112,7 @@ pub mod ffi {
         #[qproperty(QString, message)]
         #[qproperty(QString, prompt)]
         #[qproperty(QString, accounts)]
+        #[qproperty(QString, remembered_username, cxx_name = "rememberedUsername")]
         #[qproperty(QStringList, sessions)]
         #[qproperty(i32, selected)]
         #[qproperty(u32, capabilities)]
@@ -171,6 +172,7 @@ pub struct BackendRust {
     message: QString,
     prompt: QString,
     accounts: QString,
+    remembered_username: QString,
     sessions: QStringList,
     selected: i32,
     capabilities: u32,
@@ -198,6 +200,7 @@ impl Default for BackendRust {
             message: "Connecting…".into(),
             prompt: QString::default(),
             accounts: "[]".into(),
+            remembered_username: QString::default(),
             sessions: QStringList::default(),
             selected: 0,
             capabilities: 0,
@@ -245,6 +248,11 @@ impl ffi::Backend {
                     }
                     self.as_mut().set_sessions(list);
                     self.as_mut().set_selected(selected as i32);
+                }
+                Ok(Event::RememberedUsername(username)) => {
+                    if !self.rust().preview && accounts::valid_username(&username) {
+                        self.as_mut().set_remembered_username(username.into());
+                    }
                 }
                 Ok(Event::Capabilities(caps)) => self.as_mut().set_capabilities(caps),
                 Ok(Event::Accounts(accounts)) => {

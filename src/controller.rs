@@ -38,6 +38,7 @@ pub enum Event {
     },
     Capabilities(u32),
     Accounts(Vec<accounts::Account>),
+    RememberedUsername(String),
     View {
         state: &'static str,
         message: String,
@@ -377,6 +378,14 @@ pub async fn run(
     if config.preview {
         return preview(&mut rx, &tx).await;
     }
+    if let Some(username) = config
+        .state
+        .as_ref()
+        .and_then(|p| state::load_username(p).ok())
+    {
+        // Presentation only: never enqueue Begin from stored state.
+        let _ = tx.send(Event::RememberedUsername(username));
+    }
     let sessions = sessions::discover();
     let selected = config
         .state
@@ -439,7 +448,7 @@ pub async fn run(
                 };
                 match attempt(
                     &mut stream,
-                    username,
+                    username.clone(),
                     session,
                     &mut rx,
                     &tx,
@@ -453,6 +462,11 @@ pub async fn run(
                             && state::save(path, &session.id).is_err()
                         {
                             eprintln!("Selected session could not be saved (handoff continues).");
+                        }
+                        if let Some(path) = &config.state
+                            && state::save_username(path, &username).is_err()
+                        {
+                            eprintln!("Username could not be saved (handoff continues).");
                         }
                         view(
                             &tx,

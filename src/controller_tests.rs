@@ -86,6 +86,33 @@ fn backend_fixture() -> (
 async fn production_backend_intentions_and_socket_cleanup_barriers() {
     // One sequential test owns the global constructor bridge; no host bus or
     // power implementation is reachable. Capture the real dispatched commands.
+    // Startup cache delivery is independent of account discovery and never an intent.
+    {
+        let (mut backend, mut rx, tx) = backend_fixture();
+        tx.send(Event::RememberedUsername("preview-ignored".into()))
+            .unwrap();
+        backend.pin_mut().poll();
+        assert!(backend.remembered_username().is_empty());
+        backend.pin_mut().set_preview(false);
+        tx.send(Event::RememberedUsername("omitted-account".into()))
+            .unwrap();
+        backend.pin_mut().poll();
+        assert_eq!(backend.remembered_username().to_string(), "omitted-account");
+        assert_eq!(backend.accounts().to_string(), "[]");
+        assert_eq!(backend.state().to_string(), "idle");
+        assert!(rx.try_recv().is_err());
+        tx.send(Event::RememberedUsername("bad\0name".into()))
+            .unwrap();
+        backend.pin_mut().poll();
+        assert_eq!(backend.remembered_username().to_string(), "omitted-account");
+        assert!(rx.try_recv().is_err());
+        // Deliberate selection still dispatches exactly one Begin.
+        backend.pin_mut().choose_user("omitted-account".into(), 0);
+        assert!(
+            matches!(rx.try_recv(), Ok(Command::Begin { username, .. }) if username == "omitted-account")
+        );
+        assert!(rx.try_recv().is_err());
+    }
     for state in [
         "waiting",
         "secret",
