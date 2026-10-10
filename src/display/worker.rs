@@ -32,7 +32,11 @@ impl Drop for Worker {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
         if self.done.recv_timeout(SHUTDOWN).is_ok() {
-            if let Some(thread) = self.thread.take() {
+            if let Some(thread) = self.thread.take()
+                && thread.is_finished()
+            {
+                // The completion message precedes thread return: never perform
+                // an unbounded join if that last scheduling step is delayed.
                 let _ = thread.join();
             }
         } else {
