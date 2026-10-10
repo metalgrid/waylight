@@ -17,6 +17,7 @@ enum Behavior {
     FailTest,
     FailApply,
     Cancel,
+    CancelOnce,
     Stall,
     StaleTest,
     FinishTest,
@@ -163,6 +164,11 @@ impl Dispatch<configuration::ZwlrOutputConfigurationV1, usize> for Fake {
                     match s.behavior {
                         Behavior::FailTest => resource.failed(),
                         Behavior::Cancel => resource.cancelled(),
+                        Behavior::CancelOnce if *index == 0 => {
+                            s.serial = 0;
+                            s.done();
+                            resource.cancelled();
+                        }
                         Behavior::Stall => {}
                         Behavior::StaleTest if *index == 0 => {
                             s.modes[0].refresh(75000);
@@ -374,11 +380,10 @@ fn coherent_test_apply_distinct_objects_identical_full_proposal() {
     assert!(f.finish().is_ok());
 }
 #[test]
-fn failures_cancellation_and_rounding_do_not_loop() {
+fn failures_and_rounding_do_not_loop() {
     for (behavior, count) in [
         (Behavior::FailTest, 1),
         (Behavior::FailApply, 2),
-        (Behavior::Cancel, 1),
         (Behavior::Round, 2),
     ] {
         let mut f = Fixture::new(behavior, false, true);
@@ -391,6 +396,25 @@ fn failures_cancellation_and_rounding_do_not_loop() {
         f.fake.done();
         f.until(|f| f.fake.records.len() > count);
     }
+}
+#[test]
+fn cancellation_waits_for_a_fresh_opaque_token_not_different_properties() {
+    let mut f = Fixture::new(Behavior::CancelOnce, false, true);
+    f.fake.serial = 100;
+    f.until(|f| f.ready.try_recv().is_ok());
+    assert_eq!(
+        f.fake.records.iter().map(|r| r.action).collect::<Vec<_>>(),
+        vec![Some("test"), Some("test"), Some("apply")]
+    );
+    assert_eq!(f.fake.records[0].serial, 101);
+    assert_eq!(f.fake.records[1].serial, 1);
+    let mut f = Fixture::new(Behavior::Cancel, false, true);
+    f.until(|f| f.thread.as_ref().unwrap().is_finished());
+    assert_eq!(
+        f.thread.take().unwrap().join().unwrap(),
+        Err("transaction deadline")
+    );
+    assert_eq!(f.fake.records.len(), 1);
 }
 #[test]
 fn stale_test_and_finished_object_retest_before_apply() {

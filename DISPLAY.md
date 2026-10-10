@@ -103,6 +103,8 @@ settings are not changed.
   scale/position requests. Hotplug, modes, metadata, transforms, or other external
   changes during settlement remain actionable. Rejections and rounded results
   are suppressed until relevant external state changes, not retried endlessly.
+  Cancellation instead waits for another coherent snapshot/token and retests,
+  even if properties are identical; missing follow-up state hits the deadline.
 - Startup has one **1500 ms** budget, including configuration, connection,
   discovery, test, apply and readback, before Qt initialization. Apply is not sent
   after expiry. Later changes debounce for **150 ms**, with a **1500 ms** budget

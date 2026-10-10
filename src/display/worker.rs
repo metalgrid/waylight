@@ -204,6 +204,7 @@ fn run(
     let mut deadline = Some(started + budget);
     let mut transaction: Option<Transaction> = None;
     let mut suppressed: Option<Vec<Head>> = None;
+    let mut cancelled_revision = None;
     let mut observed_revision = None;
     let mut sync_token = 0;
     loop {
@@ -263,7 +264,9 @@ fn run(
                     }
                     (_, Outcome::Cancelled) => {
                         eprintln!("display: configuration cancelled; awaiting coherent state");
-                        suppressed = Some(tx.base.heads.clone());
+                        // Cancellation invalidates the token, not the proposal.
+                        // Wait for another done, even if head properties match.
+                        cancelled_revision = Some(tx.base.revision);
                     }
                     _ => {}
                 }
@@ -290,6 +293,7 @@ fn run(
         if transaction.is_none()
             && !state.dirty
             && let Some(snapshot) = &state.snapshot
+            && cancelled_revision != Some(snapshot.revision)
         {
             let changed = observed_revision != Some(snapshot.revision);
             if changed && deadline.is_none() {
