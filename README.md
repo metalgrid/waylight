@@ -40,17 +40,27 @@ one greeter window, not a separate login panel per monitor.
 ## Controls
 
 1. Choose one of up to **five user tiles**, or **More…** to enter any username manually.
-   Manual entry is the default unless a protected last-login username is available. A restored
-   username is selected for presentation only, with focus on **Sign in**: it never starts
-   authentication until you submit. It can be restored even when account discovery omits it.
-   Restoration happens once before interaction; edits, choices and keyboard focus take priority
-   over late state or account discovery. More… always provides manual entry.
+   A protected last-login username is selected when available. Without last-login data, the
+   first discovered non-system, unlocked account is selected instead; manual entry is the
+   default only when no such account exists. A pre-selected username is presentation only,
+   with focus on **Sign in**: it never starts authentication until you submit. The last-login
+   username can be restored even when account discovery omits it. Pre-selection happens once
+   before interaction; edits, choices and keyboard focus take priority over late state or
+   account discovery. More… always provides manual entry.
    Choose the desktop first: clicking a pictured tile (or Space/Enter on it) immediately
    starts authentication, exactly once. More… switches to manual entry without submitting;
    type a username, then press Enter or the arrow. Tab reaches each tile; Left/Right and
    Home/End move tile focus. Selection and keyboard focus are visibly marked.
    Pictures have fixed size; display names are plain text, with the username in each tile's
    accessible name/tooltip and beneath the selected row for disambiguation.
+   When the **zdr** face-authentication daemon is available and the selected user is
+   enrolled, a face button appears beside **Sign in**. Clicking it starts the same PAM
+   conversation with one-shot consent armed: Waylight registers as zdr's greeter agent on
+   the system bus and answers consent for that attempt, `pam_zdr` runs the scan, and any
+   failure falls through to the password prompt. Face feedback (capturing, no face,
+   matched) appears as status text. Password sign-in never waits for face consent.
+   This needs `pam_zdr` in the greetd PAM stack (see zdr's setup guide); without zdr,
+   or for users without templates, the button never appears and nothing changes.
 2. The response field is enabled **only** when PAM requests a secret or visible answer, with
    a single submit arrow. The exact PAM prompt is displayed literally above **Enter answer**;
    secret does not necessarily mean password. Preview instead shows a simulated **Password**.
