@@ -65,13 +65,22 @@ impl State {
         if !self.valid(snapshot) || proposal.len() != self.heads.len() {
             return None;
         }
+        // Identity is a lifetime token, never a recycled protocol numeric ID.
+        // Check every head before creation: a mismatch must not panic the
+        // worker or leave a half-built configuration object behind.
+        if self
+            .heads
+            .iter()
+            .zip(proposal)
+            .any(|((_, h), setting)| h.id != setting.id)
+        {
+            return None;
+        }
         let config = self
             .manager
             .as_ref()?
             .create_configuration(snapshot.serial, qh, ());
-        for ((proxy, h), setting) in self.heads.iter().zip(proposal) {
-            // Identity is a lifetime token, never a recycled protocol numeric ID.
-            assert_eq!(h.id, setting.id);
+        for ((proxy, _), setting) in self.heads.iter().zip(proposal) {
             if !setting.enabled {
                 config.disable_head(proxy);
                 continue;
