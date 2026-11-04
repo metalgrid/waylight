@@ -24,6 +24,8 @@ TestCase {
             property bool preview: true
             property string accounts: "[]"
             property string rememberedUsername: ""
+            property bool faceAvailable: false
+            property string faceUsers: "[]"
             property bool closing: false
             property string themePaths: "[]"
             // Real Backend exposes the resolved UI language for locale-aware
@@ -33,6 +35,8 @@ TestCase {
             function choose_user(name, index) {}
             function choose_manual() {}
             function begin(name, index) {}
+            function beginFace(name, index) {}
+            function checkFace(name) {}
             function answer(text) {}
             function cancel() {}
             function shutdown() {}
@@ -73,7 +77,7 @@ TestCase {
         "PREVIEW · No system changes", "Restart", "Restart this computer?",
         "Selected user",
         "Session start is committed; user switching and power changes are disabled.",
-        "Shut down this computer?", "Shut Down", "Sign in", "SIGN IN · Wayland",
+        "Shut down this computer?", "Shut Down", "Sign in", "Sign in with face recognition", "SIGN IN · Wayland",
         "Sleep", "Submit answer", "Username", "Yes"
     ]
 

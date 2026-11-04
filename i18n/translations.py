@@ -182,6 +182,14 @@ TABLE = {
         "zh": "关机", "hi": "शट डाउन", "es": "Apagar", "fr": "Éteindre", "ar": "إيقاف التشغيل",
         "bn": "শাট ডাউন", "pt": "Desligar", "ru": "Выключение", "ur": "شٹ ڈاؤن", "bg": "Изключване",
     },
+    "Sign in with face recognition": {
+        "zh": "使用人脸识别登录", "hi": "चेहरे की पहचान से साइन इन करें",
+        "es": "Iniciar sesión con reconocimiento facial",
+        "fr": "Se connecter par reconnaissance faciale", "ar": "تسجيل الدخول بالتعرف على الوجه",
+        "bn": "মুখ শনাক্তকরণ দিয়ে সাইন ইন করুন", "pt": "Entrar com reconhecimento facial",
+        "ru": "Войти по распознаванию лица", "ur": "چہرے کی شناخت سے سائن ان کریں",
+        "bg": "Вход с лицево разпознаване",
+    },
     "Sign in": {
         "zh": "登录", "hi": "साइन इन करें", "es": "Iniciar sesión", "fr": "Se connecter",
         "ar": "تسجيل الدخول", "bn": "সাইন ইন করুন", "pt": "Entrar", "ru": "Вход",
