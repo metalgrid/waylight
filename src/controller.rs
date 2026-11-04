@@ -1,7 +1,7 @@
 use crate::{
     accounts, power,
     sessions::{self, Session},
-    state,
+    state, zdr,
 };
 use greetd_ipc::{AuthMessageType, Request, Response};
 use std::{path::PathBuf, sync::mpsc as std_mpsc, time::Duration};
@@ -24,8 +24,18 @@ pub struct Config {
     pub state: Option<PathBuf>,
 }
 pub enum Command {
-    Begin { username: String, session: usize },
-    Answer { token: u32, text: String },
+    Begin {
+        username: String,
+        session: usize,
+        /// Arm one-shot zdr face consent for this attempt. PAM still
+        /// decides whether face recognition runs at all.
+        face: bool,
+    },
+    Answer {
+        token: u32,
+        text: String,
+    },
+    FaceCheck(String),
     Cancel,
     Shutdown,
     Power(usize),
@@ -39,6 +49,11 @@ pub enum Event {
     Capabilities(u32),
     Accounts(Vec<accounts::Account>),
     RememberedUsername(String),
+    Face {
+        available: bool,
+        users: Vec<String>,
+    },
+    FaceFeedback(String),
     View {
         state: &'static str,
         message: String,
@@ -378,14 +393,23 @@ pub async fn run(
     if config.preview {
         return preview(&mut rx, &tx).await;
     }
-    if let Some(username) = config
+    let remembered = config
         .state
         .as_ref()
-        .and_then(|p| state::load_username(p).ok())
-    {
+        .and_then(|p| state::load_username(p).ok());
+    if let Some(username) = &remembered {
         // Presentation only: never enqueue Begin from stored state.
-        let _ = tx.send(Event::RememberedUsername(username));
+        let _ = tx.send(Event::RememberedUsername(username.clone()));
     }
+    // The zdr greeter agent starts concurrently and fails soft: an
+    // absent daemon or bus never delays or blocks password sign-in.
+    let (face, face_checks) = zdr::Face::new();
+    tokio::spawn(zdr::run(
+        face.clone(),
+        face_checks,
+        tx.clone(),
+        remembered.iter().cloned().collect(),
+    ));
     let sessions = sessions::discover();
     let selected = config
         .state
@@ -415,8 +439,13 @@ pub async fn run(
     // a slow/unavailable system bus never delays authentication or shutdown.
     let caps = tokio::spawn(power::capabilities());
     let account_events = tx.clone();
+    let account_face = face.clone();
     tokio::spawn(async move {
-        let _ = account_events.send(Event::Accounts(accounts::discover().await));
+        let discovered = accounts::discover().await;
+        for account in &discovered {
+            account_face.check(account.username.clone());
+        }
+        let _ = account_events.send(Event::Accounts(discovered));
     });
     view(
         &tx,
@@ -442,11 +471,24 @@ pub async fn run(
             }
         };
         match command {
-            Some(Command::Begin { username, session }) if accounts::valid_username(&username) => {
+            Some(Command::FaceCheck(username)) if accounts::valid_username(&username) => {
+                face.check(username);
+            }
+            Some(Command::Begin {
+                username,
+                session,
+                face: use_face,
+            }) if accounts::valid_username(&username) => {
                 let Some(session) = sessions.get(session) else {
                     continue;
                 };
-                match attempt(
+                // Consent is armed before CreateSession so the agent is
+                // ready when PAM asks the daemon; it is one-shot and is
+                // always cleared when the attempt ends.
+                if use_face {
+                    face.arm(&username);
+                }
+                let outcome = attempt(
                     &mut stream,
                     username.clone(),
                     session,
@@ -455,8 +497,9 @@ pub async fn run(
                     &mut token,
                     timeout,
                 )
-                .await
-                {
+                .await;
+                face.disarm();
+                match outcome {
                     Attempt::Launched => {
                         if let Some(path) = &config.state
                             && state::save(path, &session.id).is_err()
@@ -532,6 +575,7 @@ async fn preview(rx: &mut mpsc::Receiver<Command>, tx: &std_mpsc::Sender<Event>)
                     token,
                 );
             }
+            Command::FaceCheck(_) => {}
             Command::Answer { .. } => view(
                 tx,
                 "idle",

@@ -113,6 +113,8 @@ pub mod ffi {
         #[qproperty(QString, prompt)]
         #[qproperty(QString, accounts)]
         #[qproperty(QString, remembered_username, cxx_name = "rememberedUsername")]
+        #[qproperty(bool, face_available, cxx_name = "faceAvailable")]
+        #[qproperty(QString, face_users, cxx_name = "faceUsers")]
         #[qproperty(QStringList, sessions)]
         #[qproperty(i32, selected)]
         #[qproperty(u32, capabilities)]
@@ -126,6 +128,12 @@ pub mod ffi {
         fn poll(self: Pin<&mut Backend>);
         #[qinvokable]
         fn begin(self: Pin<&mut Backend>, username: QString, session: i32);
+        #[qinvokable]
+        #[cxx_name = "beginFace"]
+        fn begin_face(self: Pin<&mut Backend>, username: QString, session: i32);
+        #[qinvokable]
+        #[cxx_name = "checkFace"]
+        fn check_face(self: Pin<&mut Backend>, username: QString);
         #[qinvokable]
         fn reset_identity(self: Pin<&mut Backend>) -> bool;
         #[qinvokable]
@@ -173,6 +181,8 @@ pub struct BackendRust {
     prompt: QString,
     accounts: QString,
     remembered_username: QString,
+    face_available: bool,
+    face_users: QString,
     sessions: QStringList,
     selected: i32,
     capabilities: u32,
@@ -201,6 +211,8 @@ impl Default for BackendRust {
             prompt: QString::default(),
             accounts: "[]".into(),
             remembered_username: QString::default(),
+            face_available: false,
+            face_users: "[]".into(),
             sessions: QStringList::default(),
             selected: 0,
             capabilities: 0,
@@ -252,6 +264,28 @@ impl ffi::Backend {
                 Ok(Event::RememberedUsername(username)) => {
                     if !self.rust().preview && accounts::valid_username(&username) {
                         self.as_mut().set_remembered_username(username.into());
+                    }
+                }
+                Ok(Event::Face { available, users }) => {
+                    if !self.rust().preview {
+                        let users: Vec<_> = users
+                            .into_iter()
+                            .filter(|u| accounts::valid_username(u))
+                            .collect();
+                        self.as_mut().set_face_users(
+                            serde_json::Value::Array(
+                                users.into_iter().map(serde_json::Value::String).collect(),
+                            )
+                            .to_string()
+                            .into(),
+                        );
+                        self.as_mut().set_face_available(available);
+                    }
+                }
+                Ok(Event::FaceFeedback(text)) => {
+                    // Live scan status only; never replaces a PAM prompt.
+                    if self.state().to_string() == "waiting" {
+                        self.as_mut().set_message(text.into());
                     }
                 }
                 Ok(Event::Capabilities(caps)) => self.as_mut().set_capabilities(caps),
@@ -325,7 +359,28 @@ impl ffi::Backend {
         self.as_mut().set_message(QString::default());
         true
     }
-    pub fn begin(mut self: Pin<&mut Self>, username: QString, session: i32) {
+    pub fn begin(self: Pin<&mut Self>, username: QString, session: i32) {
+        self.begin_internal(username, session, false);
+    }
+    pub fn begin_face(self: Pin<&mut Self>, username: QString, session: i32) {
+        // The button arms zdr consent for this attempt; PAM still owns
+        // the decision to run face recognition at all.
+        if !self.rust().preview && self.rust().face_available {
+            self.begin_internal(username, session, true);
+        }
+    }
+    pub fn check_face(mut self: Pin<&mut Self>, username: QString) {
+        let username = username.to_string();
+        if self.rust().closing
+            || self.rust().preview
+            || self.state().to_string() != "idle"
+            || !accounts::valid_username(&username)
+        {
+            return;
+        }
+        let _ = self.as_mut().send(Command::FaceCheck(username));
+    }
+    fn begin_internal(mut self: Pin<&mut Self>, username: QString, session: i32, face: bool) {
         let username = username.to_string();
         if self.rust().closing
             || self.state().to_string() != "idle"
@@ -338,6 +393,7 @@ impl ffi::Backend {
         if self.as_mut().send(Command::Begin {
             username,
             session: session as usize,
+            face,
         }) {
             self.as_mut().set_state("waiting".into());
         }
@@ -446,6 +502,7 @@ impl ffi::Backend {
                 if self.as_mut().send(Command::Begin {
                     username: username.clone(),
                     session: session as usize,
+                    face: false,
                 }) {
                     self.as_mut().set_state("waiting".into());
                     self.as_mut().identity_chosen(username.into());

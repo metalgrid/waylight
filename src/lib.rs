@@ -15,3 +15,4 @@ pub mod i18n;
 pub mod power;
 pub mod sessions;
 pub mod state;
+pub mod zdr;

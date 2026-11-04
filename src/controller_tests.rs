@@ -106,6 +106,24 @@ async fn production_backend_intentions_and_socket_cleanup_barriers() {
         backend.pin_mut().poll();
         assert_eq!(backend.remembered_username().to_string(), "omitted-account");
         assert!(rx.try_recv().is_err());
+        // Face availability filters invalid names; face actions dispatch once.
+        tx.send(Event::Face {
+            available: true,
+            users: vec!["omitted-account".into(), "bad\0name".into()],
+        })
+        .unwrap();
+        backend.pin_mut().poll();
+        assert!(backend.face_available());
+        assert_eq!(backend.face_users().to_string(), "[\"omitted-account\"]");
+        backend.pin_mut().check_face("manual-user".into());
+        assert!(matches!(rx.try_recv(), Ok(Command::FaceCheck(user)) if user == "manual-user"));
+        backend.pin_mut().begin_face("omitted-account".into(), 0);
+        assert!(
+            matches!(rx.try_recv(), Ok(Command::Begin { username, face: true, .. }) if username == "omitted-account")
+        );
+        assert!(rx.try_recv().is_err());
+        view(&tx, "idle", "", "", 0);
+        backend.pin_mut().poll();
         // Deliberate selection still dispatches exactly one Begin.
         backend.pin_mut().choose_user("omitted-account".into(), 0);
         assert!(
@@ -155,7 +173,7 @@ async fn production_backend_intentions_and_socket_cleanup_barriers() {
         assert_eq!(*states.lock().unwrap(), ["waiting"]); // No interactive idle flash.
         assert_eq!(backend.state().to_string(), "waiting");
         assert!(
-            matches!(rx.try_recv(), Ok(Command::Begin { username, session: 1 }) if username == "latest")
+            matches!(rx.try_recv(), Ok(Command::Begin { username, session: 1, face: false }) if username == "latest")
         );
         assert_eq!(*identities.lock().unwrap(), ["latest"]);
         assert!(rx.try_recv().is_err());
@@ -326,6 +344,7 @@ async fn production_backend_intentions_and_socket_cleanup_barriers() {
                 let Command::Begin {
                     username,
                     session: chosen,
+                    face: false,
                 } = rx.try_recv().unwrap()
                 else {
                     panic!("missing replacement")
@@ -377,6 +396,7 @@ async fn preview_uses_synthetic_accounts_and_password_prompt() {
         .send(Command::Begin {
             username: "demo-alex".into(),
             session: 0,
+            face: false,
         })
         .await
         .unwrap();
