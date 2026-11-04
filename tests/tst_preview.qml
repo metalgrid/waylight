@@ -20,6 +20,8 @@ TestCase {
             property bool preview: true
             property string accounts: "[]"
             property string rememberedUsername: ""
+            property bool faceAvailable: false
+            property string faceUsers: "[]"
             property bool closing: false
             // Real Backend exposes this as a JSON array string of theme paths.
             property string themePaths: "[]"
@@ -65,6 +67,10 @@ TestCase {
             property bool closed: false
             property bool deferPrompt: false
             function deliverPrompt() { message = "No authentication request will be sent."; prompt = "<b>Literal PAM prompt</b>"; state = "secret"; }
+            property int faceBegins: 0
+            property string faceChecked: ""
+            function beginFace(name, index) { faceBegins++; begin(name, index); }
+            function checkFace(name) { faceChecked = name; }
             function begin(name, index) {
                 begins++; user = name; session = index; message = ""; prompt = ""; state = "waiting";
                 if (!deferPrompt) deliverPrompt();
@@ -152,8 +158,70 @@ TestCase {
         if (data.kind === "focus") verify(more.activeFocus);
         if (data.kind === "session") { compare(session.currentIndex, 2); verify(session.activeFocus); }
         backend.accounts = JSON.stringify([{username: "late-cached", name: "Late"}]);
-        compare(window.selectedUsername, data.kind === "selection" ? "chosen" : "");
+        // Untouched views with no usable cache fall back to the first
+        // discovered account; every interaction guard above still wins.
+        compare(window.selectedUsername, data.kind === "selection" ? "chosen"
+            : ["late-cache", "missing"].includes(data.kind) ? "late-cached" : "");
         compare(backend.begins, 0);
+    }
+    function test_default_selection_data() {
+        return [
+            {tag: "present-at-idle", late: false, preview: false},
+            {tag: "late-discovery", late: true, preview: false},
+            {tag: "preview", late: true, preview: true}
+        ];
+    }
+    function test_default_selection(data) {
+        const accounts = JSON.stringify([
+            {username: "first-user", name: "First"}, {username: "second-user", name: "Second"}
+        ]);
+        const ctx = setup({preview: data.preview, state: "loading",
+            accounts: data.late ? "[]" : accounts, rememberedUsername: ""});
+        const window = ctx.window; const backend = ctx.backend;
+        backend.state = "idle";
+        if (data.late) backend.accounts = accounts;
+        compare(window.selectedUsername, data.preview ? "" : "first-user");
+        compare(backend.begins, 0); compare(backend.cancels, 0);
+        if (!data.preview) {
+            tryCompare(findChild(window, "login"), "activeFocus", true);
+            // Later discovery changes never replace the one-shot default.
+            backend.accounts = JSON.stringify([
+                {username: "second-user", name: "Second"}, {username: "first-user", name: "First"}
+            ]);
+            compare(window.selectedUsername, "first-user"); compare(backend.begins, 0);
+        }
+    }
+    function test_face_button_offer_and_dispatch() {
+        const ctx = setup({preview: false, state: "idle", rememberedUsername: "face-user",
+            faceAvailable: true, faceUsers: JSON.stringify(["face-user"])});
+        const window = ctx.window; const backend = ctx.backend;
+        compare(window.selectedUsername, "face-user");
+        const face = findChild(window, "faceLogin");
+        verify(face.visible); verify(face.enabled);
+        compare(face.Accessible.name, "Sign in with face recognition");
+        verify(waitForPolish(window)); mouseClick(face);
+        compare(backend.faceBegins, 1); compare(backend.begins, 1);
+        compare(backend.user, "face-user");
+    }
+    function test_face_button_hidden_and_manual_check() {
+        // No enrollment: never offered, even with a restored identity.
+        let ctx = setup({preview: false, state: "idle", rememberedUsername: "plain-user",
+            faceAvailable: true, faceUsers: "[]"});
+        verify(!findChild(ctx.window, "faceLogin").visible);
+        // Manual entry settles into one enrollment check, then offers.
+        ctx = setup({preview: false, state: "idle", faceAvailable: true, faceUsers: "[]"});
+        const window = ctx.window; const backend = ctx.backend;
+        findChild(window, "username").text = "manual-face";
+        tryCompare(backend, "faceChecked", "manual-face", 2000);
+        verify(!findChild(window, "faceLogin").visible);
+        backend.faceUsers = JSON.stringify(["manual-face"]);
+        verify(findChild(window, "faceLogin").visible);
+        // Preview never offers face sign-in.
+        ctx = setup({preview: true, state: "idle", faceAvailable: true,
+            faceUsers: JSON.stringify(["manual-face"])});
+        findChild(ctx.window, "username").text = "manual-face";
+        verify(!findChild(ctx.window, "faceLogin").visible);
+        compare(ctx.backend.faceBegins, 0);
     }
     function test_username_session_and_empty_secret() {
         const ctx = setup(); const window = ctx.window; const backend = ctx.backend;

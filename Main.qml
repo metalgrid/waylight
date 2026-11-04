@@ -81,6 +81,7 @@ ApplicationWindow {
     property string selectedUsername: ""
     property bool viewReady: false
     property bool restorationPending: true
+    property bool defaultPending: true
     property bool identityInteracted: false
     property bool applyingSession: false
     function restoreIdentity() {
@@ -90,9 +91,25 @@ ApplicationWindow {
         if (backend.preview || backend.closing || busy || identityInteracted
                 || username.text.length > 0 || selectedUsername) return;
         selectedUsername = backend.rememberedUsername;
+        if (selectedUsername) defaultPending = false;
+        else applyDefaultSelection();
+    }
+    function applyDefaultSelection() {
+        if (!viewReady || !defaultPending) return;
+        if (backend.preview || identityInteracted || selectedUsername) {
+            defaultPending = false;
+            return;
+        }
+        // Discovery returns only non-system, unlocked accounts. With no
+        // last-login data, pre-select the first tile instead of More…. This
+        // is presentation only and never starts authentication.
+        if (backend.closing || busy || username.text.length > 0 || users.length === 0) return;
+        selectedUsername = users[0].username;
+        defaultPending = false;
+        Qt.callLater(focusCurrent);
     }
     onActiveFocusItemChanged: {
-        if (viewReady && restorationPending && activeFocusItem && activeFocusItem.activeFocusOnTab
+        if (viewReady && (restorationPending || defaultPending) && activeFocusItem && activeFocusItem.activeFocusOnTab
                 && (activeFocusItem !== username
                     || username.focusReason === Qt.TabFocusReason
                     || username.focusReason === Qt.BacktabFocusReason
@@ -107,6 +124,11 @@ ApplicationWindow {
     // displayed name is translated.
     readonly property var tiles: users.concat([{username: "", key: "more", name: qsTr("More…"), picture: ""}])
     readonly property string loginUsername: selectedUsername || username.text
+    readonly property var faceUserList: backend.faceAvailable ? JSON.parse(backend.faceUsers) : []
+    // Offered only for a known enrolled identity; the agent checks run
+    // for the remembered user, the account tiles and settled manual text.
+    readonly property bool faceOffered: !backend.preview && backend.faceAvailable
+        && loginUsername.length > 0 && faceUserList.includes(loginUsername)
 
     function focusIdentity() {
         if (busy || backend.closing || confirmPower.visible) return;
@@ -126,6 +148,12 @@ ApplicationWindow {
         else backend.choose_manual();
     }
 
+    function faceSubmit() {
+        identityInteracted = true;
+        if (backend.closing || confirmPower.visible || busy) return;
+        if (faceOffered && session.count > 0)
+            backend.beginFace(loginUsername, session.currentIndex);
+    }
     function submit() {
         identityInteracted = true;
         if (backend.closing || confirmPower.visible) return;
@@ -153,6 +181,7 @@ ApplicationWindow {
         function onStateChanged() {
             const preserveFocus = root.restorationPending && root.identityInteracted;
             root.restoreIdentity();
+            root.applyDefaultSelection();
             password.clear();
             root.updatePresentation();
             if (!root.interactive) confirmPower.close();
@@ -166,6 +195,7 @@ ApplicationWindow {
             root.updatePresentation();
             if (root.backend.closing) { password.clear(); confirmPower.close(); }
         }
+        function onAccountsChanged() { root.applyDefaultSelection(); }
         function onIdentityChosen(name) {
             root.identityInteracted = true;
             root.selectedUsername = name;
@@ -180,6 +210,14 @@ ApplicationWindow {
         }
     }
 
+    Timer {
+        id: faceCheckDelay
+        interval: 350
+        onTriggered: {
+            if (!root.backend.preview && root.loginUsername.length > 0)
+                root.backend.checkFace(root.loginUsername);
+        }
+    }
     Timer {
         objectName: "clockTimer"
         interval: 1000
@@ -515,7 +553,10 @@ ApplicationWindow {
                     selectByMouse: true
                     background: Rectangle { radius: theme.fieldRadius; color: theme.fillRest; border.color: username.activeFocus ? theme.accent : "transparent" }
                     onAccepted: root.submit()
-                    onTextChanged: if (root.viewReady && text.length > 0) root.identityInteracted = true;
+                    onTextChanged: {
+                        if (root.viewReady && text.length > 0) root.identityInteracted = true;
+                        if (text.length > 0) faceCheckDelay.restart();
+                    }
                     onTextEdited: {
                         root.identityInteracted = true;
                         if (root.backend.reset_identity()) password.clear();
@@ -556,6 +597,34 @@ ApplicationWindow {
                     color: login.down ? theme.fillDown : login.hovered ? theme.fillAnswer : theme.fillSubtle
                     border.color: login.activeFocus ? theme.textPrimary : theme.borderButton
                     opacity: login.enabled ? 1 : 0.4
+                }
+            }
+            Button {
+                id: faceLogin
+                objectName: "faceLogin"
+                Layout.alignment: Qt.AlignBottom
+                Layout.preferredWidth: theme.fieldHeight
+                Layout.preferredHeight: theme.fieldHeight
+                visible: !root.layoutBusy && root.faceOffered
+                enabled: !root.busy && !root.backend.closing && session.count > 0
+                Accessible.name: qsTr("Sign in with face recognition")
+                ToolTip.visible: hovered || activeFocus
+                ToolTip.text: Accessible.name
+                ToolTip.delay: 400
+                onClicked: root.faceSubmit()
+                Keys.onReturnPressed: root.faceSubmit()
+                Keys.onEnterPressed: root.faceSubmit()
+                contentItem: Image {
+                    source: "icons/face.svg"
+                    sourceSize.width: 24
+                    sourceSize.height: 24
+                    fillMode: Image.PreserveAspectFit
+                }
+                background: Rectangle {
+                    radius: theme.fieldRadius
+                    color: faceLogin.down ? theme.fillDown : faceLogin.hovered ? theme.fillAnswer : theme.fillSubtle
+                    border.color: faceLogin.activeFocus ? theme.textPrimary : theme.borderButton
+                    opacity: faceLogin.enabled ? 1 : 0.4
                 }
             }
         }

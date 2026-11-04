@@ -232,6 +232,8 @@ ApplicationWindow {
         property bool preview: true
         property string accounts: "[]"
         property string rememberedUsername: ""
+        property bool faceAvailable: false
+        property string faceUsers: "[]"
         property bool closing: false
         property string themePaths: "[]"
         // Same surface as the real Backend: the resolved UI language drives
@@ -239,6 +241,8 @@ ApplicationWindow {
         property string uiLanguage: "en"
         signal identityChosen(string name)
         function begin(name, index) {}
+        function beginFace(name, index) {}
+        function checkFace(name) {}
         function answer(text) {}
         function cancel() {}
         function choose_user(name, index) {}
