@@ -4,7 +4,7 @@
 # This PKGBUILD never touches /etc/greetd, services, PAM or accounts.
 
 pkgname=waylight-greeter
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="macOS-style Wayland login greeter for greetd (Rust + CXX-Qt, runs under cage)"
 arch=(x86_64)
@@ -41,7 +41,10 @@ package() {
   install -Dm755 target/release/waylight-config -t "$pkgdir/usr/bin/"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 CHANGELOG.md "$pkgdir/usr/share/doc/$pkgname/CHANGELOG.md"
   install -Dm644 THEMING.md "$pkgdir/usr/share/doc/$pkgname/THEMING.md"
+  install -Dm644 DISPLAY.md "$pkgdir/usr/share/doc/$pkgname/DISPLAY.md"
+  install -Dm644 examples/display.json "$pkgdir/usr/share/doc/$pkgname/display.json.example"
   install -Dm644 DEPENDENCIES.md "$pkgdir/usr/share/doc/$pkgname/DEPENDENCIES.md"
   # Packaged binary lives in /usr/bin; keep the example honest.
   sed "s#/usr/local/bin/waylight-greeter#/usr/bin/waylight-greeter#" \
