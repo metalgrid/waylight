@@ -17,7 +17,7 @@ const (
 var capabilityMethods = [...]string{"CanSuspend", "CanReboot", "CanPowerOff"}
 var powerActions = [...]string{"Suspend", "Reboot", "PowerOff"}
 
-// Capabilities returns the Rust greeter's bit set: suspend, reboot, and power
+// Capabilities returns a bit set: suspend, reboot, and power
 // off are bits 0, 1, and 2. Only an exact "yes" enables a bit; unavailable
 // services and all other answers fail closed. The whole query shares three
 // seconds, including connection setup.

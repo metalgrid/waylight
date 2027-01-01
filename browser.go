@@ -10,12 +10,12 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/metalgrid/waylight/internal/catalog"
+	"github.com/metalgrid/waylight/internal/themeclient"
+	"github.com/metalgrid/waylight/internal/themes"
 	"github.com/metalgrid/weld"
 	"github.com/metalgrid/weld/ui"
 	"github.com/metalgrid/weld/ui/widget"
-	"waylight/weld-preview/internal/catalog"
-	"waylight/weld-preview/internal/themeclient"
-	"waylight/weld-preview/internal/themes"
 )
 
 // browser keeps all presentation state on the Weld thread. Workers only return

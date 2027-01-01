@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"waylight/weld-preview/internal/themes"
+	"github.com/metalgrid/waylight/internal/themes"
 )
 
 const (

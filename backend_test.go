@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/metalgrid/waylight/internal/accounts"
+	"github.com/metalgrid/waylight/internal/desktop"
+	"github.com/metalgrid/waylight/internal/login"
+	"github.com/metalgrid/waylight/internal/sessions"
 	"github.com/metalgrid/weld/ui"
-	"waylight/weld-preview/internal/accounts"
-	"waylight/weld-preview/internal/desktop"
-	"waylight/weld-preview/internal/login"
-	"waylight/weld-preview/internal/sessions"
 )
 
 func realScreen(t *testing.T) *screen {

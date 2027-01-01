@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"testing/fstest"
 
+	"github.com/metalgrid/waylight/internal/sessions"
+	"github.com/metalgrid/waylight/internal/themes"
 	"golang.org/x/sys/unix"
-	"waylight/weld-preview/internal/sessions"
-	"waylight/weld-preview/internal/themes"
 )
 
 const maxThemeFileSize = themes.MaxCSS

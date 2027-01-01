@@ -105,8 +105,8 @@ func Discover(ctx context.Context) []Account {
 	return newDiscoverer().discover(ctx)
 }
 
-// ValidUsername reports whether username has the same bounded, control-free
-// form accepted by the Rust greeter. Length is measured in UTF-8 bytes.
+// ValidUsername reports whether username meets the length and character
+// limits. Measure length in UTF-8 bytes.
 func ValidUsername(username string) bool {
 	return username != "" && len(username) <= 256 && utf8.ValidString(username) &&
 		!strings.ContainsFunc(username, unicode.IsControl)

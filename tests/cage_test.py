@@ -116,7 +116,7 @@ def inside(mode):
     with listener("greetd.sock") as server:
         if mode in ("preview", "browser"):
             with listener("SYSTEM.sock") as system:
-                app = sp.Popen(["./waylight-weld", "--" + mode])
+                app = sp.Popen(["./waylight", "--" + mode])
                 try:
                     assert not select.select([server, system], [], [], 3.0)[0]
                     assert app.poll() is None
@@ -128,7 +128,7 @@ def inside(mode):
             with sp.Popen(["./keyboard"], stdin=sp.PIPE, stdout=sp.PIPE, text=True) as keys:
                 assert keys.stdout.readline().strip() == "ready"
                 time.sleep(0.4)
-                app = sp.Popen(["./waylight-weld", "--real", "--state-dir", state])
+                app = sp.Popen(["./waylight", "--real", "--state-dir", state])
                 try:
                     conn, _ = server.accept()
                     with conn:
@@ -149,16 +149,16 @@ def inside(mode):
 
 
 def main():
-    project = Path(__file__).resolve().parent
+    project = Path(__file__).resolve().parent.parent
     with tempfile.TemporaryDirectory(prefix="waylight-test-") as temporary:
         root = Path(temporary)
-        sp.run(["go", "build", "-mod=readonly", "-o", root / "waylight-weld", "."], cwd=project, check=True)
+        sp.run(["go", "build", "-mod=readonly", "-o", root / "waylight", "."], cwd=project, check=True)
         flags = sp.check_output(["pkg-config", "--cflags", "--libs", "wayland-client", "xkbcommon"], text=True).split()
-        sp.run(["cc", "-Wall", "-Wextra", "-Werror", project.parent / "tests/keyboard.c", "-o", root / "keyboard", *flags], check=True)
+        sp.run(["cc", "-Wall", "-Wextra", "-Werror", project / "tests/keyboard.c", "-o", root / "keyboard", *flags], check=True)
         for mode in ("preview", "browser", "ack", "shutdown", "lost-ack"):
             with tempfile.TemporaryDirectory(prefix="waylight-test-") as work:
                 case = Path(work)
-                for name in ("waylight-weld", "keyboard"):
+                for name in ("waylight", "keyboard"):
                     (case / name).symlink_to(root / name)
                 runtime = case / "runtime"
                 runtime.mkdir(mode=0o700)

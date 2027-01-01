@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 )
 
-const usage = `waylight-weld [--preview] [--theme-dir /absolute/directory] [--light]
-waylight-weld --browser
-waylight-weld --real [--state-dir /private/directory] [--theme-dir /absolute/directory] [--light]
+const usage = `waylight [--preview] [--theme-dir /absolute/directory] [--light]
+waylight --browser
+waylight --real [--state-dir /private/directory] [--theme-dir /absolute/directory] [--light]
 Preview is the default. Real mode requires an absolute GREETD_SOCK.`
 
 type options struct {

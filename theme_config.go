@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"waylight/weld-preview/internal/themes"
+	"github.com/metalgrid/waylight/internal/themes"
 )
 
 type themeConfig struct {

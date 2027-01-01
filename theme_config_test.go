@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"waylight/weld-preview/internal/themes"
+	"github.com/metalgrid/waylight/internal/themes"
 )
 
 func TestThemeRoots(t *testing.T) {

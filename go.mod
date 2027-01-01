@@ -1,4 +1,4 @@
-module waylight/weld-preview
+module github.com/metalgrid/waylight
 
 go 1.27.5
 

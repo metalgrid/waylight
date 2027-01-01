@@ -16,11 +16,11 @@ import (
 	"github.com/metalgrid/weld"
 	"github.com/metalgrid/weld/ui"
 
-	"waylight/weld-preview/internal/accounts"
-	"waylight/weld-preview/internal/desktop"
-	"waylight/weld-preview/internal/login"
-	"waylight/weld-preview/internal/sessions"
-	"waylight/weld-preview/internal/state"
+	"github.com/metalgrid/waylight/internal/accounts"
+	"github.com/metalgrid/waylight/internal/desktop"
+	"github.com/metalgrid/waylight/internal/login"
+	"github.com/metalgrid/waylight/internal/sessions"
+	"github.com/metalgrid/waylight/internal/state"
 )
 
 // Only the window thread changes the presentation and pending intention.

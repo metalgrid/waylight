@@ -1,4 +1,4 @@
-// Command waylight-weld runs an isolated preview or an explicit greetd client.
+// Command waylight runs an isolated preview or an explicit greetd client.
 package main
 
 import (

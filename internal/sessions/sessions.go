@@ -88,7 +88,7 @@ func trustedWith(path string, check func(string, os.FileInfo) bool) bool {
 	return true
 }
 
-// pathComponents follows Rust's Unix Path::components normalization: repeated
+// pathComponents normalizes Unix paths: repeated
 // separators and interior . components disappear, while .. is retained. A
 // leading . in a relative symlink target remains a traversed component.
 func pathComponents(path string) []string {
@@ -213,7 +213,7 @@ func command(exec string) (string, bool) {
 
 func commandWith(exec string, trusted trustFunc) (string, bool) {
 	// This is intentionally not a desktop-entry shell parser. Only the small
-	// ASCII word subset accepted by the Rust greeter is supported.
+	// ASCII word subset below is supported.
 	for index := range len(exec) {
 		c := exec[index]
 		if c != ' ' && c != '\t' && (c < 0x21 || c > 0x7e) {
@@ -311,8 +311,8 @@ func parseLine(line string) (lineKind, string, string, bool) {
 	return lineEntry, key, value, true
 }
 
-// formatValue implements the desktop-entry string escapes used by the Rust
-// crate. Exec and TryExec bypass it, as they do in that crate.
+// formatValue decodes desktop-entry string escapes.
+// Exec and TryExec use their own validation.
 func formatValue(input string) (string, bool) {
 	input = strings.TrimPrefix(input, " ")
 	var result strings.Builder
@@ -378,7 +378,7 @@ func parseDesktopEntry(input string) (desktopEntry, bool) {
 	}
 
 	for index, line := range lines {
-		// Rust str::lines removes the CR in CRLF, but not a lone final CR.
+		// Remove the CR in CRLF, but not a lone final CR.
 		if index < len(lines)-1 || terminated {
 			line = strings.TrimSuffix(line, "\r")
 		}
@@ -406,7 +406,7 @@ func parseDesktopEntry(input string) (desktopEntry, bool) {
 					return desktopEntry{}, false
 				}
 			}
-			// The Rust caller supplies an empty locale filter, so localized
+			// The greeter has no locale filter, so localized
 			// values are ignored after their syntax and escapes are validated.
 			if strings.HasSuffix(first, "]") && strings.Contains(first, "[") {
 				continue

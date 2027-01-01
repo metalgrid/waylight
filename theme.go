@@ -8,9 +8,9 @@ import (
 	"io/fs"
 	"log"
 
+	"github.com/metalgrid/waylight/internal/themes"
 	"github.com/metalgrid/weld/ui"
 	"github.com/metalgrid/weld/ui/widget"
-	"waylight/weld-preview/internal/themes"
 )
 
 //go:embed theme/*.css

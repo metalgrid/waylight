@@ -14,9 +14,9 @@ import (
 	"slices"
 	"testing/fstest"
 
+	"github.com/metalgrid/waylight/internal/sessions"
 	"github.com/metalgrid/weld/ui"
 	"github.com/metalgrid/weld/ui/widget"
-	"waylight/weld-preview/internal/sessions"
 )
 
 const systemData = "/usr/local/share:/usr/share"

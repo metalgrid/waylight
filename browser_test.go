@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/metalgrid/waylight/internal/catalog"
+	"github.com/metalgrid/waylight/internal/themes"
 	"github.com/metalgrid/weld/ui"
-	"waylight/weld-preview/internal/catalog"
-	"waylight/weld-preview/internal/themes"
 )
 
 func TestBrowserRejectsMissingSelections(t *testing.T) {

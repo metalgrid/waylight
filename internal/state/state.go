@@ -22,7 +22,7 @@ import (
 var errDenied = errors.New("state: unsafe state path or file")
 
 // Load returns the remembered session ID and username. Each preference fails
-// soft independently, matching the Rust greeter's optional startup state.
+// independently.
 func Load(dir string) (sessionID, username string) {
 	sessionID, _ = loadValue(dir, "session", validSessionID)
 	username, _ = loadValue(dir, "username", validUsername)

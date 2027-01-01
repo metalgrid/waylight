@@ -58,7 +58,7 @@ func NewFace() *Face {
 }
 
 // Check asks whether username is enrolled. It never waits for D-Bus or for a
-// full queue; as in the Rust greeter, a full queue drops the new request.
+// full queue. A full queue drops the new request.
 func (f *Face) Check(username string) {
 	if username == "" {
 		return
@@ -92,7 +92,7 @@ func (f *Face) Disarm() {
 
 // Run blocks until the context ends, the bus closes, or the pinned zdr owner
 // disappears. Any return makes face sign-in unavailable; password sign-in is
-// independent. A Face has one run because the Rust agent has no reconnect loop.
+// independent. A Face runs once and does not reconnect.
 func (f *Face) Run(ctx context.Context, emit func(FaceEvent)) {
 	if !f.runOnce.CompareAndSwap(false, true) {
 		return
