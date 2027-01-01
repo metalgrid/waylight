@@ -1,0 +1,62 @@
+wallpaper { color: #f4f6ff; gradient: linear-gradient(to bottom, #070b2030, #070b2056); }
+veil { background-color: #070b2064; }
+panel {
+  color: var(--ink);
+  border-radius: 16px;
+  gradient: linear-gradient(to bottom, var(--rim-top), var(--rim-bottom));
+  shadow: 0 10px 24px 0 #05091564;
+}
+panel::part(body) {
+  border-radius: 15px;
+  gradient: linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
+}
+divider { background-color: #8298cf5a; }
+message { color: var(--muted); }
+success { color: var(--success); background-color: var(--dot); border-radius: 4.5px; }
+failure { color: var(--error); background-color: var(--failure); border-radius: 4.5px; }
+
+/* The greeter draws these surfaces around Weld controls. */
+control, primary {
+  border-radius: 7px;
+  border-width: 1px;
+  border-color: var(--edge);
+  gradient: linear-gradient(to bottom, var(--top), var(--bottom));
+}
+control:hover { gradient: linear-gradient(to bottom, var(--hover-top), var(--hover-bottom)); }
+control:active { gradient: linear-gradient(to bottom, var(--bottom), var(--top)); }
+control:hover:active { gradient: linear-gradient(to bottom, var(--hover-bottom), var(--hover-top)); }
+primary {
+  color: #f4f6ff;
+  border-color: var(--accent-edge);
+  gradient: linear-gradient(to bottom, var(--accent-top), var(--accent-bottom));
+}
+primary:hover { gradient: linear-gradient(to bottom, var(--accent-hover-top), var(--accent-hover-bottom)); }
+primary:active { gradient: linear-gradient(to bottom, var(--accent-bottom), var(--accent-top)); }
+primary:hover:active { gradient: linear-gradient(to bottom, var(--accent-hover-bottom), var(--accent-hover-top)); }
+focus-ring { background-color: var(--gap); border-color: var(--focus); border-width: 1px; border-radius: 10px; }
+
+tile:selected, tile:hover, tile:focus, tile:active {
+  border-width: 1px;
+  border-radius: 8px;
+  border-color: var(--tile-edge);
+  gradient: linear-gradient(to bottom, var(--tile-top), var(--tile-bottom));
+}
+tile:hover { gradient: linear-gradient(to bottom, var(--tile-hover), var(--tile-bottom)); }
+tile:selected { border-color: var(--selected); }
+avatar { border-radius: 30px; background-color: #c5d5ff80; }
+avatar::part(face) { border-radius: 28px; background-color: var(--avatar); }
+
+field-edge { border-radius: 7px; background-color: var(--field-edge); }
+field-edge:hover { background-color: var(--field-hover); }
+field-edge:focus { background-color: var(--focus); }
+field-halo { border-radius: 10px; background-color: #8fa6ff3a; }
+input, password, dropdown {
+  font-size: 14px;
+  padding: 10px;
+  border-radius: 6px;
+  background-color: var(--field);
+  color: var(--field-text);
+  selection-color: var(--selection);
+}
+dropdown { padding: 6px; background-color: var(--menu); }
+paragraph, scroll-view { background-color: var(--menu); color: var(--field-text); }
