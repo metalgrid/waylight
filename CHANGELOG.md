@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0
+
+Waylight now uses Go and Weld throughout. This release removes the Rust/Qt greeter and configuration utility.
+
+### Changes
+
+- Handle real greetd sessions, PAM prompts, saved account and session preferences, logind power controls and optional zdr consent.
+- Preview a login with sample accounts using `waylight --preview`. Preview is the default.
+- Open **Waylight Themes** from the desktop or run `waylight --browser`.
+- Browse installed themes and the [online catalog](https://github.com/metalgrid/waylight-themes).
+- Install new themes and select the system theme with separate polkit approvals.
+- Use Prism, Tide or Ember with light and dark palettes. CSS themes can include PNG or JPEG wallpapers.
+
+### Migration required
+
+The package and binary are now **waylight**. There are no aliases for `waylight-greeter` or `waylight-weld`.
+Before restarting greetd, update its foreground Cage command to launch **`/usr/bin/waylight --real`**.
+Keep a working recovery console and the previous package and configuration.
+See the [example configuration](https://github.com/metalgrid/waylight/blob/v0.4.0/examples/greetd.toml) and [migration guide](https://github.com/metalgrid/waylight/blob/v0.4.0/README.md#migration-from-earlier-builds).
+
+The interface is English-only. The compositor controls display configuration.
+Legacy Qt theme, language and display settings do not carry over.
+The package does not configure PAM, enable services or switch your display manager.
+
 ## 0.3.0
 
 ### Display and login
