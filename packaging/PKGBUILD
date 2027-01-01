@@ -1,6 +1,6 @@
 # Build from the Waylight source checkout. Do not change the active greeter.
 pkgname=waylight
-pkgver=0.4.1
+pkgver=0.4.2
 pkgrel=1
 pkgdesc="Wayland login greeter for greetd with Weld CSS themes"
 arch=(x86_64)

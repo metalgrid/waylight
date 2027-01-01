@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2
+
+Selecting an account no longer starts authentication. Choose **Sign in** or **Face sign-in** before the first PAM prompt.
+
+Waylight no longer cancels a password prompt to start face recognition. That switch could trigger the zdr cooldown and cause PAM to count cancellations as failed logins. Repeated attempts could lock the account.
+
+Selecting the current account again leaves its prompt intact. Explicit cancellation or switching accounts can still count as a failure under local PAM policy. This release does not change PAM or zdr settings.
+
 ## 0.4.1
 
 Enrolled users can now choose **Face sign-in** at the first masked prompt, even after selecting an account starts normal sign-in.
