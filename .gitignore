@@ -1,2 +1,6 @@
-target/
-vm/
+/target/
+/vm/
+/.pi/
+/waylight
+/waylight-themed
+__pycache__/
