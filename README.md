@@ -38,7 +38,7 @@ user = "greeter"
 
 - **Sessions:** Waylight reads trusted desktop entries from `/usr/local/share/wayland-sessions/` and `/usr/share/wayland-sessions/`.
 - **Accounts:** Install `accountsservice` for account tiles and portraits. Select **Other user** to enter a username manually.
-- **Face sign-in:** Enrolled users can select **Face sign-in** before login or at the first masked prompt. This requires an authorized zdr greeter agent and `pam_zdr` in the greetd PAM stack.
+- **Sign-in:** Select an account, then choose **Sign in** for a password or **Face sign-in** for face recognition. Only enrolled users see the face option. It requires an authorized zdr greeter agent and `pam_zdr` in the greetd PAM stack.
 
 **Upgrades:** `waylight` replaces `waylight-greeter` and `waylight-weld`. Update the greetd command before restarting. See the [migration notes](CHANGELOG.md#migration-required).
 
