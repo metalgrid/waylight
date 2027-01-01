@@ -1,71 +1,55 @@
-# Maintainer: Iskren Hadzhinedev <iskren.hadzhinedev@x3me.net>
-# A macOS-style Wayland login greeter for greetd, running under cage.
-# The binary is self-contained: QML and artwork are embedded at build time.
-# This PKGBUILD never touches /etc/greetd, services, PAM or accounts.
-
-pkgname=waylight-greeter
-pkgver=0.3.0
+# Build from the Waylight source checkout. Do not change the active greeter.
+pkgname=waylight
+pkgver=0.4.0
 pkgrel=1
-pkgdesc="macOS-style Wayland login greeter for greetd (Rust + CXX-Qt, runs under cage)"
+pkgdesc="Wayland login greeter for greetd with Weld CSS themes"
 arch=(x86_64)
 url="https://github.com/metalgrid/waylight"
-license=("GPL-3.0-only")
-depends=(greetd cage qt6-base qt6-declarative gcc-libs polkit dbus)
-makedepends=(git rust)
-checkdepends=()
-optdepends=("weston: additional wayland session for the session picker")
-install=
-changelog=
-source=("$pkgname::git+$url.git#tag=v$pkgver")
-noextract=()
-sha256sums=("SKIP")
+license=(GPL-3.0-only)
+depends=(greetd cage sdl3 sdl3_image sdl3_ttf glibc dbus polkit ca-certificates)
+makedepends=(go)
+optdepends=("accountsservice: discover login accounts and portraits")
+conflicts=(waylight-weld)
+checkdepends=(desktop-file-utils)
+backup=(etc/waylight/weld.json)
+options=(!debug)
 
 build() {
-  cd "$pkgname"
-  # cc-rs feeds makepkg's C/CXXFLAGS (notably -flto=auto) into the cxx-qt
-  # generated C++ archives; GCC-LTO objects then break the ld.lld final link
-  # (undefined rust$cxxqtlib1$ symbols). The crate controls its own flags.
-  unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
-  cargo build --locked --release
+  cd "$startdir/.."
+  go build -mod=readonly -trimpath -ldflags="-s -w" -o "$srcdir/waylight" .
+  go build -mod=readonly -trimpath -ldflags="-s -w" -o "$srcdir/waylight-themed" ./cmd/waylight-themed
 }
 
 check() {
-  cd "$pkgname"
-  cargo test --locked
+  cd "$startdir/.."
+  desktop-file-validate "$startdir/dev.waylight.Themes.desktop"
+  go test -mod=readonly ./...
 }
 
 package() {
-  cd "$pkgname"
-  install -Dm755 target/release/waylight-greeter -t "$pkgdir/usr/bin/"
-  install -Dm755 target/release/waylight-configd -t "$pkgdir/usr/bin/"
-  install -Dm755 target/release/waylight-config -t "$pkgdir/usr/bin/"
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
-  install -Dm644 CHANGELOG.md "$pkgdir/usr/share/doc/$pkgname/CHANGELOG.md"
-  install -Dm644 THEMING.md "$pkgdir/usr/share/doc/$pkgname/THEMING.md"
-  install -Dm644 DISPLAY.md "$pkgdir/usr/share/doc/$pkgname/DISPLAY.md"
-  install -Dm644 examples/display.json "$pkgdir/usr/share/doc/$pkgname/display.json.example"
-  install -Dm644 DEPENDENCIES.md "$pkgdir/usr/share/doc/$pkgname/DEPENDENCIES.md"
-  # Packaged binary lives in /usr/bin; keep the example honest.
-  sed "s#/usr/local/bin/waylight-greeter#/usr/bin/waylight-greeter#" \
-    examples/greetd.toml > greetd.toml.example
-  install -Dm644 greetd.toml.example \
-    "$pkgdir/usr/share/doc/$pkgname/greetd.toml.example"
-  # Declarative provisioning of the greeter state directory; no install
-  # scripts. The greeter user comes from greetd's own sysusers.d snippet.
-  # Repo files come from the checked-out source, so the PKGBUILD is
-  # reproducible from the git tag alone.
-  install -Dm644 "$srcdir/$pkgname/packaging/waylight-greeter.tmpfiles" \
-    "$pkgdir/usr/lib/tmpfiles.d/$pkgname.conf"
-  # Configuration utility: polkit action, D-Bus policy + activation and the
-  # systemd service for the privileged daemon. Nothing is enabled or started
-  # at install time; the daemon is D-Bus-activated on first use.
-  install -Dm644 "$srcdir/$pkgname/system/dev.waylight.config.policy" \
-    "$pkgdir/usr/share/polkit-1/actions/dev.waylight.config.policy"
-  install -Dm644 "$srcdir/$pkgname/system/dev.waylight.Config.conf" \
-    "$pkgdir/usr/share/dbus-1/system.d/dev.waylight.Config.conf"
-  install -Dm644 "$srcdir/$pkgname/system/dev.waylight.Config.service" \
-    "$pkgdir/usr/share/dbus-1/system-services/dev.waylight.Config.service"
-  install -Dm644 "$srcdir/$pkgname/system/waylight-configd.service" \
-    "$pkgdir/usr/lib/systemd/system/waylight-configd.service"
+  cd "$startdir/.."
+  install -Dm755 "$srcdir/waylight" -t "$pkgdir/usr/bin/"
+  install -Dm755 "$srcdir/waylight-themed" -t "$pkgdir/usr/libexec/"
+  install -Dm644 "$startdir/dev.waylight.Themes.desktop" -t "$pkgdir/usr/share/applications/"
+  install -Dm644 "$startdir/dev.waylight.Themes.svg" -t "$pkgdir/usr/share/icons/hicolor/scalable/apps/"
+  install -Dm644 system/org.waylight.Theme1.conf -t "$pkgdir/usr/share/dbus-1/system.d/"
+  install -Dm644 system/org.waylight.Theme1.service -t "$pkgdir/usr/share/dbus-1/system-services/"
+  install -Dm644 system/org.waylight.theme.policy -t "$pkgdir/usr/share/polkit-1/actions/"
+  install -Dm644 system/waylight-themed.service -t "$pkgdir/usr/lib/systemd/system/"
+  install -Dm644 "$startdir/weld.json" -t "$pkgdir/etc/waylight/"
+  local licenses="$pkgdir/usr/share/licenses/$pkgname" module dir
+  install -Dm644 LICENSE -t "$licenses/"
+  install -Dm644 /usr/share/licenses/go/LICENSE "$licenses/go/LICENSE"
+  while read -r module dir; do
+    install -Dm644 "$dir"/LICENSE* -t "$licenses/$module/"
+  done < <(go list -mod=readonly -deps -f '{{if .Module}}{{if not .Module.Main}}{{.Module.Path}} {{.Module.Dir}}{{end}}{{end}}' ./... | sort -u)
+  install -Dm644 "$(go list -mod=readonly -m -f '{{.Dir}}' github.com/metalgrid/weld)/THIRD_PARTY_NOTICES.md" -t "$licenses/"
+  install -Dm644 "$startdir/waylight.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/waylight.conf"
+  install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm644 examples/greetd.toml "$pkgdir/usr/share/doc/$pkgname/greetd.toml.example"
+  local themes="$pkgdir/usr/share/waylight/themes" name
+  install -Dm644 theme/*.css -t "$themes/prism/"
+  for name in tide ember; do
+    install -Dm644 theme/base.css "palettes/$name/"*.css -t "$themes/$name/"
+  done
 }

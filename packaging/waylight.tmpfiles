@@ -1,0 +1,2 @@
+# Only the greeter account can read saved login preferences.
+d /var/lib/waylight 0700 greeter greeter - -
