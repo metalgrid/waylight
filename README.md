@@ -4,6 +4,8 @@ Waylight is a Wayland login greeter and theme browser for Linux. It uses Go and 
 It speaks greetd IPC, displays PAM prompts and uses logind for power controls.
 The desktop browser can preview themes offline or fetch them from the [public catalog](https://github.com/metalgrid/waylight-themes).
 
+![Waylight sign-in preview with sample accounts in Prism Dark](docs/screenshots/preview.png)
+
 Copyright 2026–2027 Iskren Hadzhinedev. [GPL-3.0-only](LICENSE) · [Changelog](CHANGELOG.md) · [Migration](#migration-from-earlier-builds)
 
 ## Build and preview
@@ -52,6 +54,8 @@ The last Rust/Qt release is [v0.3.0](https://github.com/metalgrid/waylight/tree/
 Open **Waylight Themes** from the desktop application menu, or run `waylight --browser`.
 The standalone build supports local previews without installation.
 Use the package for system integration. The desktop entry never starts a real login.
+
+![The Online tab in Waylight Themes showing Aurora and its northern lights wallpaper](docs/screenshots/browser.png)
 
 1. **Installed** lists local and packaged themes. Select a theme to see its colors and wallpaper.
    Choose Light or Dark. Select **Launch preview** to open the interactive greeter with sample accounts.
