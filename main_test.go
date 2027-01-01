@@ -81,6 +81,7 @@ func TestThemeSwitchKeepsPrompt(t *testing.T) {
 	s := setup(t)
 	s.session.Select(2)
 	s.click("Sam")
+	s.click("submit")
 	s.password.SetText("sample")
 	for _, light := range []bool{true, false} {
 		s.click("theme")
@@ -116,6 +117,10 @@ func TestPreview(t *testing.T) {
 		t.Fatalf("session %d", s.session.Selected())
 	}
 	s.click("Alex")
+	if s.phase != idle {
+		t.Fatal("preview skipped method selection")
+	}
+	s.click("submit")
 	if s.name.Text() != "demo-alex" || s.phase != secret {
 		t.Fatal("expected Alex's password prompt")
 	}
@@ -163,15 +168,18 @@ func TestPreview(t *testing.T) {
 func TestSwitchAndCancel(t *testing.T) {
 	s := setup(t)
 	s.click("Sam")
+	s.click("submit")
 	s.password.SetText("sample")
 	s.click("Lee")
 	if s.password.Text() != "" || s.name.Text() != "demo-lee" {
 		t.Fatal("user switch retained input")
 	}
 	s.click("submit")
+	s.click("submit")
 	old := s.attempt
 	s.click("cancel")
 	s.click("Robin")
+	s.click("submit")
 	s.click("submit")
 	s.finish(old)
 	if s.phase != waiting {

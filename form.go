@@ -97,15 +97,7 @@ func (p *greeter) form(text caption, x, top float32, bright, muted, white ui.Col
 		if p.live != nil {
 			label = "Submit  →"
 		}
-		if p.faceOffered() {
-			// Keep Submit and Cancel stationary if enrollment arrives while typing.
-			left := max(p.panel.X+12, x-325)
-			button("face", "Face sign-in", left+58, 116, bright)
-			start, end := left+128, x+11
-			p.boxes[id] = centered((start+end)/2, y, end-start, 40)
-		} else {
-			p.boxes[id] = centered(x-112, y, 246, 40)
-		}
+		p.boxes[id] = centered(x-112, y, 246, 40)
 		button("submit", label, x+78, 110, white)
 		button("cancel", "Cancel", x+189, 88, bright)
 	case "info", "error":

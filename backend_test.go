@@ -101,6 +101,7 @@ func TestRealPromptAndFaceFallback(t *testing.T) {
 func TestRealSwitchRequiresConfirmedCleanup(t *testing.T) {
 	s := realScreen(t)
 	s.click("account-0")
+	s.click("submit")
 	s.command("begin")
 	s.receive(login.Event{State: secret, Token: 1})
 	s.password.SetText("synthetic")
@@ -113,6 +114,11 @@ func TestRealSwitchRequiresConfirmedCleanup(t *testing.T) {
 		t.Fatal("did not wait for cleanup")
 	}
 	s.receive(login.Event{State: idle})
+	if s.name.Text() != "beta" || len(s.live.commands) != 0 {
+		t.Fatal("account switch must wait for an explicit sign-in")
+	}
+	s.layout()
+	s.click("submit")
 	if c := s.command("begin"); c.Username != "beta" {
 		t.Fatal("last intention lost")
 	}

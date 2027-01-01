@@ -244,7 +244,7 @@ func greeterWithImages(w *weld.Window, live *backend, o options, images map[stri
 	p.controls = append(p.controls, name, password, answer)
 	button("submit", "Sign in", p.submit)
 	if live != nil {
-		button("face", "Sign in with face recognition", p.requestFace)
+		button("face", "Sign in with face recognition", func() { p.begin(true) })
 	}
 	button("cancel", "Cancel", p.cancel)
 	button("continue", "Continue", func() {
@@ -294,6 +294,10 @@ func (p *greeter) choose(i int) {
 	}
 	p.session.SetOpen(false)
 	if p.live != nil && p.phase != idle {
+		// PAM can count a cancelled password prompt as a failed login.
+		if i == p.selected && p.phase != "cancelling" {
+			return
+		}
 		p.deferIntent(func() { p.choose(i) })
 		return
 	}
@@ -306,11 +310,7 @@ func (p *greeter) choose(i int) {
 		p.message = warning
 	}
 	p.name.SetText(p.tiles[i].username)
-	if p.manual() {
-		p.focus("username")
-		return
-	}
-	p.submit()
+	p.focusIdentity()
 }
 
 func (p *greeter) submit() {
