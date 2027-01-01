@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Waylight Themes
+GenericName=Login Screen Settings
+Comment=Preview, install and select themes for the Waylight login screen
+Exec=waylight-weld --browser
+Icon=dev.waylight.Themes
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=Waylight;Greeter;Login;Themes;Wallpaper;
