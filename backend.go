@@ -39,6 +39,7 @@ type backend struct {
 	enrollment         desktop.FaceEvent
 	capabilities       uint32
 	token              uint64
+	secretSubmitted    bool
 	prompt             string
 	pending            func()
 	checkTimer         *time.Timer
@@ -210,7 +211,32 @@ func (p *greeter) nameChanged(name string) {
 
 func (p *greeter) faceOffered() bool {
 	b := p.live
-	return b != nil && p.phase == idle && len(b.desktops) > 0 && b.enrollment.Available && slices.Contains(b.enrollment.Users, p.name.Text())
+	if b == nil || !b.enrollment.Available || len(b.desktops) == 0 || !slices.Contains(b.enrollment.Users, p.name.Text()) {
+		return false
+	}
+	// PAM does not distinguish passwords from later masked factors.
+	return p.phase == idle || (p.phase == secret && b.token != 0 && !b.secretSubmitted && b.savedUser == p.name.Text())
+}
+
+func (p *greeter) requestFace() {
+	if p.confirm != "" || !p.faceOffered() {
+		return
+	}
+	if p.phase == idle {
+		p.begin(true)
+		return
+	}
+	// Consent belongs to a fresh greetd request, never the active prompt.
+	user, session := p.live.savedUser, p.live.savedID
+	p.deferIntent(func() {
+		index := p.session.Selected()
+		if p.name.Text() != user || !p.faceOffered() || index < 0 || index >= len(p.live.desktops) || p.live.desktops[index].ID != session {
+			p.message = "Face sign-in unavailable. Sign in again."
+			p.focusIdentity()
+			return
+		}
+		p.begin(true)
+	})
 }
 
 func (p *greeter) interactive() bool {
@@ -249,6 +275,7 @@ func (p *greeter) begin(face bool) {
 	}
 	d := b.desktops[index]
 	b.savedUser, b.savedID = user, d.ID
+	b.secretSubmitted = false
 	p.session.SetOpen(false)
 	p.clearAnswer()
 	p.phase = waiting
@@ -267,6 +294,7 @@ func (p *greeter) respond() {
 	cmd := login.Command{Kind: "answer", Token: b.token}
 	switch p.phase {
 	case secret:
+		b.secretSubmitted = true
 		cmd.Text = p.password.Text()
 	case "visible":
 		cmd.Text = p.answer.Text()
@@ -282,7 +310,7 @@ func (p *greeter) respond() {
 	p.send(cmd)
 }
 
-// The caller captures only a tile or power index. Never queue a PAM answer.
+// Keep only the latest action. Never queue a PAM answer.
 func (p *greeter) deferIntent(next func()) {
 	if !p.interactive() || p.phase == idle {
 		return

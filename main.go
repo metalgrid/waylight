@@ -244,7 +244,7 @@ func greeterWithImages(w *weld.Window, live *backend, o options, images map[stri
 	p.controls = append(p.controls, name, password, answer)
 	button("submit", "Sign in", p.submit)
 	if live != nil {
-		button("face", "Sign in with face recognition", func() { p.begin(true) })
+		button("face", "Sign in with face recognition", p.requestFace)
 	}
 	button("cancel", "Cancel", p.cancel)
 	button("continue", "Continue", func() {
