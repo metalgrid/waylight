@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.waylight.Theme1
+Exec=/usr/libexec/waylight-themed
+User=root
+SystemdService=waylight-themed.service

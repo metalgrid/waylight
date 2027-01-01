@@ -1,0 +1,23 @@
+[Unit]
+Description=Waylight system theme service
+
+[Service]
+Type=dbus
+BusName=org.waylight.Theme1
+ExecStart=/usr/libexec/waylight-themed
+User=root
+StateDirectory=waylight-themes
+StateDirectoryMode=0755
+ConfigurationDirectory=waylight
+ConfigurationDirectoryMode=0755
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/waylight-themes /etc/waylight
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
