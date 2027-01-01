@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1
+
+Enrolled users can now choose **Face sign-in** at the first masked prompt, even after selecting an account starts normal sign-in.
+
+Waylight clears any typed password and waits for greetd to confirm cancellation before it starts a new conversation for the same account and session. The action grants one-time consent. It disappears after you submit a secret.
+
+Face sign-in requires an authorized zdr greeter agent and a working `pam_zdr` integration for greetd. This update does not change PAM settings.
+
+Tests covered cancellation, account switching, password fallback and simulated zdr consent. **Physical camera login remains unverified.**
+
 ## 0.4.0
 
 Waylight now uses Go and Weld throughout. This release removes the Rust/Qt greeter and configuration utility.
