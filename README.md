@@ -133,7 +133,11 @@ In real mode, exit 0 means greetd acknowledged session startup. A missing reply 
 Choose a trusted Wayland session before selecting a user. A saved username or the first available account starts selected, without submitting.
 Preview starts with Alex selected. Choose **Other user** for manual entry. Use Enter to submit or Escape to cancel.
 The greeter handles secret, visible, information and error prompts. A user switch waits for cleanup.
-The **Face sign-in** button requires an enrolled user and an authorized zdr greeter agent.
+Selecting an account starts normal sign-in immediately. Enrolled users can choose **Face sign-in** before starting or at the first masked prompt.
+At that prompt, Waylight discards any typed password and cancels the current conversation.
+It waits for greetd to confirm cleanup before requesting a fresh sign-in for the same account and session.
+The button grants one-time consent only. It does not appear in preview or after you submit a secret.
+Face sign-in requires an authorized zdr greeter agent and a working `pam_zdr` integration for greetd.
 PAM controls verification and fallback. The Go app never opens the camera.
 Real power buttons require an affirmative logind capability. Restart and shutdown require confirmation.
 
